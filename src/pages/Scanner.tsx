@@ -4,8 +4,10 @@ import CatalogCardDialog from '../components/catalog/CatalogCardDialog';
 import LiveCamera from '../components/scanner/LiveCamera';
 import ScanResults from '../components/scanner/ScanResults';
 import ScanStack from '../components/scanner/ScanStack';
-import { useScanStack } from '../hooks/useScanStack';
-import { stackKey, stackTotals, type StackEntry } from '../utils/scanStack';
+import SortStack, { SortVerdictBanner } from '../components/scanner/SortStack';
+import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
+import { stackKey, stackTotals, type NewStackEntry, type StackEntry } from '../utils/scanStack';
+import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
 import { useFeedback } from '../context/FeedbackContext';
 import { findScanCandidates, tcgdexSource } from '../services/cardScan';
 import { createVisualMatcher } from '../services/imageMatch';
@@ -23,6 +25,8 @@ import { inputClass, labelClass, primaryButtonClass, secondaryButtonSmallClass }
 // Sprache der Karte wählbar; „DE“/„EN“ neben dem Set-Code stellt sie selbst um.
 // Stapel-Modus (#171): sichere Treffer landen in einer Liste mit Gesamtwert.
 // Bildvergleich (#170): Reicht der Text nicht, entscheidet das Artwork mit.
+// Sichten: Doppelte oder Bulk scannen und an einer Preisgrenze in „lohnt sich“
+// und „Bulk“ trennen – eigener Stapel, die Sammlung bleibt unverändert.
 
 type Mode = 'photo' | 'camera';
 const MODE_KEY = 'collectodex_scanner_mode';
@@ -35,6 +39,24 @@ const readMode = (): Mode => {
 };
 
 const LANG_KEY = 'collectodex_scanner_lang';
+type Purpose = 'collect' | 'sort';
+const PURPOSE_KEY = 'collectodex_scanner_purpose';
+const readPurpose = (): Purpose => {
+  try {
+    return localStorage.getItem(PURPOSE_KEY) === 'sort' ? 'sort' : 'collect';
+  } catch {
+    return 'collect';
+  }
+};
+const THRESHOLD_KEY = 'collectodex_scanner_sort_threshold';
+const readThreshold = (): number => {
+  try {
+    const value = Number(localStorage.getItem(THRESHOLD_KEY));
+    return localStorage.getItem(THRESHOLD_KEY) !== null && Number.isFinite(value) && value >= 0 ? value : DEFAULT_SORT_THRESHOLD;
+  } catch {
+    return DEFAULT_SORT_THRESHOLD;
+  }
+};
 const STACK_MODE_KEY = 'collectodex_scanner_stack_mode';
 const readFlag = (key: string) => {
   try {
@@ -123,7 +145,48 @@ const Scanner: React.FC = () => {
   const stackModeRef = useRef(stackMode);
   stackModeRef.current = stackMode;
   const stackApi = useScanStack();
-  const { stack, add: addEntry } = stackApi;
+  const { stack } = stackApi;
+  // Sichten: eigener Stapel, eigene Grenze; zuletzt gesichtete Karte für die große Anzeige.
+  const sortApi = useScanStack(SORT_STACK_KEY);
+  const sortStack = sortApi.stack;
+  const [purpose, setPurposeState] = useState<Purpose>(readPurpose);
+  const purposeRef = useRef(purpose);
+  purposeRef.current = purpose;
+  const [threshold, setThresholdState] = useState(readThreshold);
+  const [lastSortKey, setLastSortKey] = useState<string | null>(null);
+  const addCollect = stackApi.add;
+  const addSort = sortApi.add;
+  const addEntry = useCallback(
+    (entry: NewStackEntry) => {
+      if (purposeRef.current === 'sort') {
+        addSort(entry);
+        setLastSortKey(stackKey(entry));
+      } else {
+        addCollect(entry);
+      }
+    },
+    [addCollect, addSort]
+  );
+  const activeStack = purpose === 'sort' ? sortStack : stack;
+  const lastSorted = lastSortKey ? sortStack.find((e) => e.key === lastSortKey) : undefined;
+
+  const setPurpose = (next: Purpose) => {
+    setPurposeState(next);
+    setHint(null);
+    try {
+      localStorage.setItem(PURPOSE_KEY, next);
+    } catch {
+      // Nur eine Bequemlichkeit.
+    }
+  };
+  const setThreshold = (next: number) => {
+    setThresholdState(next);
+    try {
+      localStorage.setItem(THRESHOLD_KEY, String(next));
+    } catch {
+      // Nur eine Bequemlichkeit.
+    }
+  };
 
   const setStackMode = (on: boolean) => {
     setStackModeState(on);
@@ -211,9 +274,14 @@ const Scanner: React.FC = () => {
       setInfo(found.info);
       setDraft(found.info);
       setResults(found.candidates);
-      if (fromScan && stackModeRef.current && isConfident(found.candidates)) {
+      // Im Sichten-Modus landet jeder sichere Treffer im Sichten-Stapel.
+      if (fromScan && (purposeRef.current === 'sort' || stackModeRef.current) && isConfident(found.candidates)) {
         addToStack(found.candidates[0]);
-        setHint(`„${found.candidates[0].name}“ liegt im Stapel.`);
+        setHint(
+          purposeRef.current === 'sort'
+            ? `„${found.candidates[0].name}“ liegt im Sichten-Stapel.`
+            : `„${found.candidates[0].name}“ liegt im Stapel.`
+        );
       }
       setPhase('done');
     } catch {
@@ -321,6 +389,30 @@ const Scanner: React.FC = () => {
 
         {available && (
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div role="tablist" aria-label="Zweck des Scans" className="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
+            {(
+              [
+                ['collect', 'Sammeln', 'Karten für die Sammlung erfassen'],
+                ['sort', 'Sichten', 'Doppelte oder Bulk nach Wert sortieren – ändert die Sammlung nicht'],
+              ] as const
+            ).map(([value, label, title]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                title={title}
+                aria-selected={purpose === value}
+                onClick={() => setPurpose(value)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  purpose === value
+                    ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-gray-100'
+                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div role="tablist" aria-label="Art der Aufnahme" className="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
             {(
               [
@@ -360,6 +452,14 @@ const Scanner: React.FC = () => {
                 ))}
               </select>
             </label>
+            {purpose === 'sort' ? (
+              sortStack.length > 0 && (
+                <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                  {sortTotals(sortStack, threshold).valuable.cards} lohnen sich ·{' '}
+                  {formatEur(sortTotals(sortStack, threshold).valuable.value)}
+                </span>
+              )
+            ) : (
             <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <input
                 type="checkbox"
@@ -374,6 +474,7 @@ const Scanner: React.FC = () => {
                 </span>
               )}
             </label>
+            )}
           </div>
         )}
 
@@ -465,6 +566,11 @@ const Scanner: React.FC = () => {
             )}
 
             <div className="min-w-0">
+              {purpose === 'sort' && (
+                <div className="mb-4 -mt-3">
+                  <SortVerdictBanner entry={lastSorted} threshold={threshold} />
+                </div>
+              )}
               {phase === 'idle' && (
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   Am zuverlässigsten klappt es bei Karten ab Karmesin &amp; Purpur, die unten links einen Set-Code tragen
@@ -520,8 +626,8 @@ const Scanner: React.FC = () => {
                       lang={lang}
                       reverse={reverse}
                       onOpen={(c) => setSelected({ ...c, lang, variant: variantNow() })}
-                      onAddToStack={stackMode ? addToStack : undefined}
-                      inStack={(c) => stack.some((e) => e.key === stackKey({ cardId: c.cardId, lang, variant: variantNow() }))}
+                      onAddToStack={stackMode || purpose === 'sort' ? addToStack : undefined}
+                      inStack={(c) => activeStack.some((e) => e.key === stackKey({ cardId: c.cardId, lang, variant: variantNow() }))}
                     />
                   )}
 
@@ -585,7 +691,22 @@ const Scanner: React.FC = () => {
           </div>
         )}
 
-        {available && stackMode && (
+        {available && purpose === 'sort' && (
+          <div className="mt-8">
+            <SortStack
+              stack={sortStack}
+              threshold={threshold}
+              onThreshold={setThreshold}
+              onQuantity={sortApi.setQuantity}
+              onVariant={sortApi.setVariant}
+              onRemove={sortApi.remove}
+              onClear={sortApi.clear}
+              onOpen={(e: StackEntry) => setSelected(e)}
+            />
+          </div>
+        )}
+
+        {available && purpose === 'collect' && stackMode && (
           <div className="mt-8">
             <ScanStack
               stack={stack}
