@@ -13,27 +13,29 @@ import {
 
 // Stapel des Kartenscanners (#171). Bleibt bis zum Übernehmen oder Leeren
 // erhalten, auch über einen Neustart (localStorage dieses Rechners).
+// Der Sichten-Modus hat einen eigenen Stapel unter eigenem Schlüssel.
 
-const STACK_KEY = 'collectodex_scanner_stack';
+export const COLLECT_STACK_KEY = 'collectodex_scanner_stack';
+export const SORT_STACK_KEY = 'collectodex_scanner_sort_stack';
 
-const load = (): StackEntry[] => {
+const load = (storageKey: string): StackEntry[] => {
   try {
-    return parseStack(JSON.parse(localStorage.getItem(STACK_KEY) ?? '[]'));
+    return parseStack(JSON.parse(localStorage.getItem(storageKey) ?? '[]'));
   } catch {
     return [];
   }
 };
 
-export const useScanStack = () => {
-  const [stack, setStack] = useState<StackEntry[]>(load);
+export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
+  const [stack, setStack] = useState<StackEntry[]>(() => load(storageKey));
 
   useEffect(() => {
     try {
-      localStorage.setItem(STACK_KEY, JSON.stringify(stack));
+      localStorage.setItem(storageKey, JSON.stringify(stack));
     } catch {
       // Ohne Speicher lebt der Stapel nur bis zum Schließen.
     }
-  }, [stack]);
+  }, [stack, storageKey]);
 
   // Preise und Reverse-Fassung laden und bei allen Zeilen der Karte eintragen.
   // `refresh`: alte Preise behalten, wenn der Katalog gerade nicht erreichbar ist.
@@ -70,14 +72,14 @@ export const useScanStack = () => {
   // Beim Öffnen die Preise des gespeicherten Stapels auffrischen.
   useEffect(() => {
     const seen = new Set<string>();
-    for (const e of load()) {
+    for (const e of load(storageKey)) {
       const id = `${e.lang}:${e.cardId}`;
       if (!seen.has(id)) {
         seen.add(id);
         loadPrice(e, true);
       }
     }
-  }, [loadPrice]);
+  }, [loadPrice, storageKey]);
 
   return {
     stack,

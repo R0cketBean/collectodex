@@ -1,0 +1,280 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowDownTrayIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import FallbackImage from '../catalog/FallbackImage';
+import { useFeedback } from '../../context/FeedbackContext';
+import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
+import type { CatalogVariant } from '../../types/models';
+import { unitPrice, type StackEntry } from '../../utils/scanStack';
+import {
+  parseThreshold,
+  sortByValue,
+  sortStackCsv,
+  sortTotals,
+  sortVerdict,
+  type SortVerdict,
+} from '../../utils/sortStack';
+import { inputClass, secondaryButtonSmallClass } from '../../utils/formStyles';
+
+// Sichten-Stapel des Kartenscanners: Doppelte oder Bulk durchscannen und an
+// einer Grenze in „lohnt sich“ und „Bulk“ trennen. Ändert die Sammlung nicht;
+// am Ende als CSV exportieren oder leeren.
+
+const LANG_LABEL = { de: 'DE', en: 'EN', ja: 'JP' } as const;
+
+const VERDICT_STYLE: Record<SortVerdict, { label: string; badge: string }> = {
+  valuable: { label: 'lohnt sich', badge: 'bg-green-600 text-white' },
+  bulk: { label: 'Bulk', badge: 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' },
+  unpriced: { label: 'ohne Preis', badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' },
+  loading: { label: 'Preis lädt …', badge: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400' },
+};
+
+const downloadText = (text: string, fileName: string) => {
+  const url = window.URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', fileName);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Große Anzeige der zuletzt gesichteten Karte – zum Sortieren auf zwei Haufen, ohne zu lesen. */
+export const SortVerdictBanner: React.FC<{ entry: StackEntry | undefined; threshold: number }> = ({ entry, threshold }) => {
+  if (!entry) return null;
+  const verdict = sortVerdict(entry, threshold);
+  const price = unitPrice(entry);
+  const tone =
+    verdict === 'valuable'
+      ? 'border-green-500 bg-green-600 text-white'
+      : verdict === 'bulk'
+        ? 'border-gray-300 bg-gray-100 text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200'
+        : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100';
+  return (
+    <div role="status" aria-live="polite" className={`mt-3 rounded-xl border-2 px-4 py-3 ${tone}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-2xl font-bold uppercase tracking-wide">
+          {verdict === 'valuable' ? 'Lohnt sich' : verdict === 'bulk' ? 'Bulk' : VERDICT_STYLE[verdict].label}
+        </span>
+        <span className="text-2xl font-bold tabular-nums">{verdict === 'loading' ? '…' : formatEur(price)}</span>
+      </div>
+      <div className="mt-0.5 truncate text-sm opacity-90">
+        {entry.name} · {entry.setName} · {entry.localId}
+        {entry.variant === 'reverse' ? ' · Reverse Holo' : ''}
+      </div>
+    </div>
+  );
+};
+
+interface SortStackProps {
+  stack: StackEntry[];
+  threshold: number;
+  onThreshold: (value: number) => void;
+  onQuantity: (key: string, quantity: number) => void;
+  onVariant: (key: string, variant: CatalogVariant) => void;
+  onRemove: (key: string) => void;
+  onClear: () => void;
+  onOpen: (entry: StackEntry) => void;
+}
+
+const SortStack: React.FC<SortStackProps> = ({ stack, threshold, onThreshold, onQuantity, onVariant, onRemove, onClear, onOpen }) => {
+  const { notify } = useFeedback();
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
+  useEffect(() => setThresholdText(threshold.toFixed(2).replace('.', ',')), [threshold]);
+  const totals = sortTotals(stack, threshold);
+  const sorted = sortByValue(stack);
+
+  const commitThreshold = () => {
+    const value = parseThreshold(thresholdText);
+    if (value === null) setThresholdText(threshold.toFixed(2).replace('.', ','));
+    else onThreshold(value);
+  };
+
+  const exportCsv = () => {
+    downloadText(sortStackCsv(stack, threshold), `CollectODex-Sichten-${today()}.csv`);
+    notify('Liste als CSV exportiert');
+  };
+
+  return (
+    <section aria-label="Sichten-Stapel" className="rounded-lg border border-gray-200 dark:border-gray-700">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          Sichten · {totals.valuable.cards + totals.bulk.cards + totals.unpriced}{' '}
+          {totals.valuable.cards + totals.bulk.cards + totals.unpriced === 1 ? 'Karte' : 'Karten'}
+        </h2>
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <span className="whitespace-nowrap">Lohnt sich ab</span>
+          <input
+            value={thresholdText}
+            inputMode="decimal"
+            aria-label="Grenze in Euro"
+            onChange={(e) => setThresholdText(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onBlur={commitThreshold}
+            onKeyDown={(e) => e.key === 'Enter' && commitThreshold()}
+            className={`${inputClass} w-20 py-1 text-right tabular-nums`}
+          />
+          <span>€</span>
+        </label>
+      </div>
+
+      <div className="grid gap-2 border-b border-gray-200 px-4 py-3 sm:grid-cols-2 dark:border-gray-700">
+        <div className="rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
+          <div className="text-xs font-medium text-green-800 dark:text-green-300">Lohnt sich · {totals.valuable.cards}</div>
+          <div className="text-lg font-semibold tabular-nums text-green-900 dark:text-green-100">{formatEur(totals.valuable.value)}</div>
+        </div>
+        <div className="rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800">
+          <div className="text-xs font-medium text-gray-600 dark:text-gray-400">
+            Bulk · {totals.bulk.cards}
+            {totals.unpriced > 0 ? ` · ${totals.unpriced} ohne Preis` : ''}
+          </div>
+          <div className="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatEur(totals.bulk.value)}</div>
+        </div>
+      </div>
+
+      {stack.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">
+          Noch nichts gesichtet. Sichere Treffer landen automatisch hier, andere Treffer mit „Zum Stapel“.
+        </p>
+      ) : (
+        <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
+          {sorted.map((e) => {
+            const price = unitPrice(e);
+            const verdict = sortVerdict(e, threshold);
+            const style = VERDICT_STYLE[verdict];
+            return (
+              <li key={e.key} className={`flex items-center gap-3 py-2 pl-1 pr-4 ${verdict === 'bulk' ? 'opacity-70' : ''}`}>
+                {/* Streifen als eigenes Element: die Trennlinien der Liste überschreiben sonst die Rahmenfarbe. */}
+                <span
+                  aria-hidden="true"
+                  className={`w-1 self-stretch rounded-full ${verdict === 'valuable' ? 'bg-green-500' : 'bg-transparent'}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => onOpen(e)}
+                  className="relative aspect-[5/7] w-10 flex-shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-gray-900"
+                  aria-label={`${e.name} ansehen`}
+                >
+                  <FallbackImage
+                    sources={catalogCardImageSources(e.lang, { localId: e.localId, image: e.image }, e.setId, 'low')}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-contain"
+                  />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpen(e)}
+                    className="block max-w-full truncate text-left text-sm font-medium text-gray-900 hover:underline dark:text-gray-100"
+                  >
+                    {e.name}
+                  </button>
+                  <div className="truncate text-xs text-gray-500 dark:text-gray-400">
+                    {LANG_LABEL[e.lang]} · {e.setName} · {e.localId}
+                  </div>
+                </div>
+                <span className={`hidden flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold sm:inline ${style.badge}`}>
+                  {style.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onVariant(e.key, e.variant === 'reverse' ? 'normal' : 'reverse')}
+                  aria-pressed={e.variant === 'reverse'}
+                  aria-label={`${e.name} als Reverse Holo`}
+                  title="Reverse Holo"
+                  className={`flex-shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                    e.variant === 'reverse'
+                      ? 'border-purple-500 bg-purple-600 text-white hover:bg-purple-700'
+                      : 'border-gray-300 text-gray-500 hover:border-purple-500 hover:text-purple-600 dark:border-gray-600 dark:text-gray-400'
+                  }`}
+                >
+                  RH
+                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onQuantity(e.key, e.quantity - 1)}
+                    aria-label={`${e.name}: eine weniger`}
+                    className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  >
+                    <MinusIcon className="h-4 w-4" />
+                  </button>
+                  <span className="w-6 text-center text-sm tabular-nums text-gray-900 dark:text-gray-100">{e.quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => onQuantity(e.key, e.quantity + 1)}
+                    aria-label={`${e.name}: eine mehr`}
+                    className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="w-20 text-right tabular-nums">
+                  <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    {e.price === undefined ? '…' : formatEur(price)}
+                  </div>
+                  {e.quantity > 1 && price !== null && (
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{formatEur(price * e.quantity)}</div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemove(e.key)}
+                  aria-label={`${e.name} aus dem Sichten-Stapel entfernen`}
+                  className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-700"
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 px-4 py-3 dark:border-gray-700">
+        <button type="button" onClick={exportCsv} disabled={stack.length === 0} className={secondaryButtonSmallClass}>
+          <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" /> Als CSV exportieren
+        </button>
+        <div className="ml-auto">
+          {confirmClear ? (
+            <span className="inline-flex items-center gap-2 text-sm">
+              <span className="text-gray-600 dark:text-gray-300">Sichten-Stapel wirklich leeren?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClear();
+                  setConfirmClear(false);
+                }}
+                className="font-medium text-red-600 hover:underline dark:text-red-400"
+              >
+                Leeren
+              </button>
+              <button type="button" onClick={() => setConfirmClear(false)} className="text-gray-500 hover:underline">
+                Abbrechen
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              disabled={stack.length === 0}
+              className={secondaryButtonSmallClass}
+            >
+              <TrashIcon className="h-4 w-4" aria-hidden="true" /> Leeren
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="px-4 pb-3 text-xs text-gray-500 dark:text-gray-400">
+        Sichten ändert deine Sammlung nicht. Preise: günstigstes Cardmarket-Angebot („ab“), über alle Sprachen und
+        Zustände; die Grenze selbst zählt schon als „lohnt sich“.
+      </p>
+    </section>
+  );
+};
+
+export default SortStack;
