@@ -95,7 +95,29 @@ describe('UpdateNotification', () => {
 
     act(() => callbacks.error!({ message: 'Netzwerkfehler' }));
 
+    expect(screen.getByText('Update gerade nicht möglich')).toBeInTheDocument();
+    expect(screen.getByText(/Keine Verbindung zu GitHub/)).toBeInTheDocument();
+  });
+
+  it('zeigt statt einer GitHub-Fehlerseite eine kurze Meldung', () => {
+    const { callbacks } = installElectronAPI();
+    render(<UpdateNotification />);
+
+    act(() =>
+      callbacks.error!({ message: '502 "method: GET url: https://github.com/x/y/releases.atom\\n <!DOCTYPE html><title>Unicorn! &middot; GitHub</title>"' })
+    );
+
+    expect(screen.getByText('GitHub ist gerade nicht erreichbar. Bitte versuche es in ein paar Minuten erneut.')).toBeInTheDocument();
+    expect(screen.queryByText(/DOCTYPE/)).not.toBeInTheDocument();
+  });
+
+  it('meldet unbekannte Fehler weiter als fehlgeschlagen', () => {
+    const { callbacks } = installElectronAPI();
+    render(<UpdateNotification />);
+
+    act(() => callbacks.error!({ message: 'Datei beschädigt' }));
+
     expect(screen.getByText('Update fehlgeschlagen')).toBeInTheDocument();
-    expect(screen.getByText('Netzwerkfehler')).toBeInTheDocument();
+    expect(screen.getByText('Datei beschädigt')).toBeInTheDocument();
   });
 });

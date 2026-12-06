@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { primaryButtonSmallClass } from '../../utils/formStyles';
+import { describeUpdateError, type UpdateErrorInfo } from '../../utils/updateError';
 
 // Auto-Update-Hinweis (#20). Notify-only: Die App (Main-Prozess) prüft beim
 // Start auf neue GitHub-Releases und meldet das Ergebnis über die in
@@ -15,7 +16,7 @@ const UpdateNotification: React.FC = () => {
   const [status, setStatus] = useState<UpdateStatus>('idle');
   const [version, setVersion] = useState<string | undefined>(undefined);
   const [percent, setPercent] = useState<number>(0);
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
+  const [errorInfo, setErrorInfo] = useState<UpdateErrorInfo | undefined>(undefined);
 
   useEffect(() => {
     const api = window.electronAPI;
@@ -38,7 +39,7 @@ const UpdateNotification: React.FC = () => {
         setStatus('downloaded');
       }),
       api.onUpdateError((info) => {
-        setErrorMessage(info?.message);
+        setErrorInfo(describeUpdateError(info?.message));
         setStatus('error');
       }),
     ];
@@ -135,9 +136,11 @@ const UpdateNotification: React.FC = () => {
 
         {status === 'error' && (
           <>
-            <p className="text-sm font-semibold text-red-600">Update fehlgeschlagen</p>
+            <p className={`text-sm font-semibold ${errorInfo?.transient ? 'text-amber-600 dark:text-amber-400' : 'text-red-600'}`}>
+              {errorInfo?.transient ? 'Update gerade nicht möglich' : 'Update fehlgeschlagen'}
+            </p>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-              {errorMessage || 'Beim Prüfen/Laden des Updates ist ein Fehler aufgetreten.'}
+              {errorInfo?.message ?? 'Beim Prüfen oder Laden des Updates ist ein Fehler aufgetreten.'}
             </p>
             <div className="mt-3 flex justify-end">
               <button
