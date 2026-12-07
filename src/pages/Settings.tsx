@@ -17,6 +17,7 @@ import type { CatalogSettings } from '../utils/catalogSettings';
 import { primaryButtonClass, secondaryButtonSmallClass, selectClass } from '../utils/formStyles';
 import ErrorLogSection from '../components/settings/ErrorLogSection';
 import ImageStorageSection from '../components/settings/ImageStorageSection';
+import { describeUpdateError } from '../utils/updateError';
 import {
   BackupSettings,
   DEFAULT_BACKUP_SETTINGS,
@@ -75,7 +76,7 @@ const Settings: React.FC = () => {
       }),
       api.onUpdateError((info) => {
         if (!mounted.current) return;
-        setDetail(info?.message);
+        setDetail(describeUpdateError(info?.message).message);
         setCheckState('error');
       }),
     ];
