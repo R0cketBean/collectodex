@@ -6,6 +6,7 @@ import { useCatalogSettings } from '../hooks/useCatalogSettings';
 import { fetchCard, formatEur, mapLimit, summarizePricing, type PriceSummary } from '../services/tcgdex';
 import type { CollectionItem } from '../types/models';
 import { itemProductLink } from '../utils/catalogMatch';
+import { catalogCardHref } from '../utils/catalogItem';
 import { pickCatalogPrice, PRICE_BASIS_LABEL } from '../utils/catalogSettings';
 import { inputClass, primaryButtonClass, primaryButtonSmallClass, secondaryButtonClass, secondaryButtonSmallClass, selectClass } from '../utils/formStyles';
 import EmptyState from '../components/common/EmptyState';
@@ -201,7 +202,11 @@ const PriceCheck: React.FC = () => {
 
                 <div className="w-36 text-right tabular-nums">
                   {item.catalog ? (
-                    <>
+                    <Link
+                      to={catalogCardHref(item.catalog)}
+                      title="Im Katalog öffnen: Preise ab, Durchschnitt und Trend"
+                      className="group block rounded-md -mx-1 px-1 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                    >
                       <div className="text-sm text-gray-900 dark:text-gray-100">
                         {summary === undefined ? '…' : formatEur(catalogPrice)}
                         {deviation !== null && Math.abs(deviation) >= 10 && (
@@ -213,10 +218,10 @@ const PriceCheck: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                      <div className="text-xs text-pokemon-blue dark:text-blue-300 group-hover:underline">
                         Katalog · {PRICE_BASIS_LABEL[settings.priceBasis]}
                       </div>
-                    </>
+                    </Link>
                   ) : (
                     <div className="text-xs text-gray-400 dark:text-gray-500">nicht verknüpft</div>
                   )}

@@ -38,6 +38,10 @@ import { getItemViewMode, setItemViewMode, type ItemViewMode } from '../utils/vi
 // nur die zum Viewport passende Variante (Tabelle ODER mobile Liste) statt
 // beide gleichzeitig — das halbiert bei großen Kategorien die gerenderten
 // Zeilen-Subtrees und damit die Render-/Wechselzeit (#67).
+// Wie lange ein angesprungener Eintrag hervorgehoben bleibt. In der Kachelansicht
+// dauert allein das Scrollen zu einer Karte weit unten gut eine Sekunde.
+const HIGHLIGHT_MS = 6000;
+
 const useIsDesktop = (): boolean => {
   const query = '(min-width: 768px)';
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -181,7 +185,7 @@ const CategoryItemsList: React.FC = () => {
       const next = new URLSearchParams(searchParams);
       next.delete('highlight');
       setSearchParams(next, { replace: true });
-    }, 3000);
+    }, HIGHLIGHT_MS);
 
     return () => {
       window.clearTimeout(scrollTimer);
