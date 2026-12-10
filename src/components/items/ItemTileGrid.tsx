@@ -66,8 +66,10 @@ const ItemTileGrid: React.FC<ItemTileGridProps> = ({
             ref={(el) => {
               if (item.id === highlightedItemId) highlightRef.current = el;
             }}
-            className={`group relative flex flex-col overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow transition hover:ring-2 hover:ring-pokemon-blue ${
-              item.id === highlightedItemId ? 'ring-2 ring-yellow-400' : isSelected ? 'ring-2 ring-pokemon-blue' : ''
+            className={`group relative flex flex-col overflow-hidden rounded-lg shadow transition duration-500 ${
+              item.id === highlightedItemId
+                ? 'bg-yellow-100 dark:bg-yellow-500/20 ring-4 ring-yellow-400'
+                : `bg-white dark:bg-gray-800 hover:ring-2 hover:ring-pokemon-blue ${isSelected ? 'ring-2 ring-pokemon-blue' : ''}`
             }`}
           >
             <button

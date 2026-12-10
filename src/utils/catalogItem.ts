@@ -90,3 +90,16 @@ export const buildCatalogItem = (
     },
   };
 };
+
+/**
+ * Pfad zur verknüpften Katalogkarte: öffnet das Set und darin direkt die Karte
+ * (mit Preisen ab/Durchschnitt/Trend), bei Reverse Holo mit dieser Variante.
+ */
+export const catalogCardHref = (ref: Pick<CatalogRef, 'cardId' | 'setId' | 'variant' | 'lang'>): string => {
+  const lang = ref.lang ?? 'de';
+  const set = encodeURIComponent(ref.setId);
+  const path = lang === 'de' ? `/katalog/${set}` : `/katalog/${lang}/${set}`;
+  const params = new URLSearchParams({ karte: ref.cardId });
+  if (ref.variant === 'reverse') params.set('variante', 'reverse');
+  return `${path}?${params.toString()}`;
+};

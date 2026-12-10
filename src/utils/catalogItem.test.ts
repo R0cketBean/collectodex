@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CATEGORIES } from '../types/models';
 import { cardmarketProductUrl } from '../services/tcgdex';
-import { buildCatalogItem, catalogItemName, catalogLangOfItem } from './catalogItem';
+import { buildCatalogItem, catalogCardHref, catalogItemName, catalogLangOfItem } from './catalogItem';
 
 const singles = DEFAULT_CATEGORIES.find((c) => c.id === 'singles')!;
 const source = {
@@ -72,5 +72,21 @@ describe('Sprache', () => {
   it('nimmt das deutsche Wort, wenn „Sprache“ ein Freitextfeld ist', () => {
     const category = { attributes: [{ id: 'language', name: 'Sprache', type: 'text' as const, required: false, order: 1 }] };
     expect(buildCatalogItem(category, { ...source, lang: 'en' }).values.language).toBe('Englisch');
+  });
+});
+
+describe('catalogCardHref', () => {
+  it('öffnet deutsche Karten ohne Sprachpfad', () => {
+    expect(catalogCardHref({ cardId: 'sv03.5-151', setId: 'sv03.5' })).toBe('/katalog/sv03.5?karte=sv03.5-151');
+  });
+
+  it('nimmt Sprache und Reverse-Holo-Variante mit', () => {
+    expect(catalogCardHref({ cardId: 'sv1-001', setId: 'sv1', lang: 'en', variant: 'reverse' })).toBe(
+      '/katalog/en/sv1?karte=sv1-001&variante=reverse'
+    );
+  });
+
+  it('kodiert Sonderzeichen in der Set-ID', () => {
+    expect(catalogCardHref({ cardId: 'a/b-1', setId: 'a/b', variant: 'normal' })).toBe('/katalog/a%2Fb?karte=a%2Fb-1');
   });
 });
