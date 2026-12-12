@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUturnRightIcon, CameraIcon } from '@heroicons/react/24/outline';
-import { createAutoCapture, toGray, type GrayFrame } from '../../utils/autoCapture';
-import { detectRotation, rotateSquare } from '../../utils/frameRotation';
+import { createAutoCapture, toGray } from '../../utils/autoCapture';
+import { createRotationTracker, rotateSquare } from '../../utils/frameRotation';
 import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyles';
 
 // Kartenscanner, Live-Kamera (#169): zeigt das Kamerabild – am liebsten vom
@@ -81,7 +81,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
       return true;
     }
   });
-  const lastSample = useRef<GrayFrame | null>(null);
+  const tracker = useRef(createRotationTracker(SAMPLE));
 
   const setRotation = useCallback((next: Rotation) => {
     rotationRef.current = next;
@@ -110,6 +110,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
     setReady(false);
     setError(null);
     autoCapture.current.reset();
+    tracker.current.reset();
 
     const start = async () => {
       try {
@@ -182,7 +183,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
   const rotate = () => {
     setRotation(((rotation + 90) % 360) as Rotation);
     autoCapture.current.reset();
-    lastSample.current = null;
+    tracker.current.reset();
   };
 
   // Takt: kleine Probe des Kamerabilds, so gedreht wie die Anzeige.
@@ -203,17 +204,14 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
       ctx.drawImage(v, 0, 0, SAMPLE, SAMPLE);
       const raw = toGray(ctx.getImageData(0, 0, SAMPLE, SAMPLE).data);
       let turns = rotationRef.current / 90;
-      let sample = rotateSquare(raw, SAMPLE, turns);
-      if (watchRotation && lastSample.current) {
-        const fix = detectRotation(lastSample.current, sample, SAMPLE);
-        if (fix !== 0) {
-          turns = (turns + fix) % 4;
-          setRotation((turns * 90) as Rotation);
-          sample = rotateSquare(raw, SAMPLE, turns);
+      if (watchRotation) {
+        const next = tracker.current.feed(raw, v.videoHeight > v.videoWidth, turns);
+        if (next !== turns) {
+          turns = next;
+          setRotation((next * 90) as Rotation);
         }
       }
-      lastSample.current = sample;
-      if (watchStill && autoCapture.current.feed(sample)) capture();
+      if (watchStill && autoCapture.current.feed(rotateSquare(raw, SAMPLE, turns))) capture();
     }, SAMPLE_MS);
     return () => window.clearInterval(timer);
   }, [ready, auto, paused, stabilize, capture, setRotation]);
@@ -305,7 +303,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
             checked={stabilize}
             onChange={(e) => {
               setStabilize(e.target.checked);
-              lastSample.current = null;
+              tracker.current.reset();
               try {
                 localStorage.setItem(STABILIZE_KEY, e.target.checked ? '1' : '0');
               } catch {

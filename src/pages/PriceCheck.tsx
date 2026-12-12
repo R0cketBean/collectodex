@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowTopRightOnSquareIcon, CheckIcon, CurrencyEuroIcon } from '@heroicons/react/24/outline';
 import { useCategoriesData, useCollectionActions, useItemsData } from '../context/CollectionContext';
@@ -25,16 +25,30 @@ const openExternal = (url: string) => {
 
 const PAGE_SIZE = 25;
 
+// Auswahl und angefangene Eingaben überdauern den Sprung zur Karte oder in den
+// Katalog (bis zum Beenden der App). `lastItemId` ist die Zeile, aus der
+// gesprungen wurde – dorthin geht es beim Zurückkommen wieder.
+const remembered = {
+  categoryId: '',
+  showAll: false,
+  limit: PAGE_SIZE,
+  drafts: {} as Record<string, string>,
+  lastItemId: null as string | null,
+};
+
 const PriceCheck: React.FC = () => {
   const items = useItemsData();
   const categories = useCategoriesData();
   const { updateItem, markValueChecked } = useCollectionActions();
   const settings = useCatalogSettings();
 
-  const [categoryId, setCategoryId] = useState('');
-  const [showAll, setShowAll] = useState(false);
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [categoryId, setCategoryId] = useState(remembered.categoryId);
+  const [showAll, setShowAll] = useState(remembered.showAll);
+  const [limit, setLimit] = useState(remembered.limit);
+  const [drafts, setDrafts] = useState<Record<string, string>>(remembered.drafts);
+  useEffect(() => {
+    Object.assign(remembered, { categoryId, showAll, limit, drafts });
+  }, [categoryId, showAll, limit, drafts]);
   const [prices, setPrices] = useState<Record<string, PriceSummary | null>>({});
 
   // Reihenfolge beim Öffnen einfrieren: Ein gerade geprüfter Eintrag soll nicht
@@ -62,6 +76,15 @@ const PriceCheck: React.FC = () => {
   );
 
   const visible = rows.slice(0, limit);
+
+  // Zurück aus Karte oder Katalog: wieder an die Zeile von vorhin.
+  const returnRow = useRef<HTMLLIElement | null>(null);
+  const listReady = visible.length > 0;
+  useEffect(() => {
+    if (!listReady) return;
+    returnRow.current?.scrollIntoView?.({ block: 'center' });
+    remembered.lastItemId = null;
+  }, [listReady]);
 
   // Katalogpreise der sichtbaren, verknüpften Einträge nachladen (12 h Cache im Service).
   const priceKey = (item: CollectionItem) =>
@@ -173,6 +196,9 @@ const PriceCheck: React.FC = () => {
             return (
               <li
                 key={item.id}
+                ref={(el) => {
+                  if (el && item.id === remembered.lastItemId) returnRow.current = el;
+                }}
                 className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-white dark:bg-gray-800 shadow px-4 py-3 ${
                   checkedNow ? 'opacity-60' : ''
                 }`}
@@ -180,6 +206,7 @@ const PriceCheck: React.FC = () => {
                 <div className="min-w-0 flex-1 basis-56">
                   <Link
                     to={`/category/${item.categoryId}?highlight=${item.id}`}
+                    onClick={() => (remembered.lastItemId = item.id)}
                     className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100 hover:underline"
                   >
                     {name}
@@ -204,6 +231,7 @@ const PriceCheck: React.FC = () => {
                   {item.catalog ? (
                     <Link
                       to={catalogCardHref(item.catalog)}
+                      onClick={() => (remembered.lastItemId = item.id)}
                       title="Im Katalog öffnen: Preise ab, Durchschnitt und Trend"
                       className="group block rounded-md -mx-1 px-1 hover:bg-gray-50 dark:hover:bg-gray-700/50"
                     >
