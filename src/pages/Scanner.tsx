@@ -11,10 +11,11 @@ import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
 import { useFeedback } from '../context/FeedbackContext';
 import { findScanCandidates, tcgdexSource } from '../services/cardScan';
 import { createVisualMatcher } from '../services/imageMatch';
-import { CATALOG_LANGUAGES, formatEur, isCatalogLang } from '../services/tcgdex';
+import { CATALOG_LANGUAGES, catalogCardImageSources, formatEur, isCatalogLang } from '../services/tcgdex';
 import type { OcrResult } from '../types/electron';
 import type { CatalogLang, CatalogVariant } from '../types/models';
 import { isConfident, parseScan, type RankedCandidate, type ScanInfo } from '../utils/cardScan';
+import { shrinkDataUrl } from '../utils/imageStorage';
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonSmallClass } from '../utils/formStyles';
 
 // Kartenscanner (#168): Foto einer Karte ablegen, die Texterkennung (Apple
@@ -91,6 +92,8 @@ const LANG_FROM_CODE: Record<string, CatalogLang> = { DE: 'de', EN: 'en' };
 type Phase = 'idle' | 'reading' | 'searching' | 'done' | 'error';
 // Ab hier gilt das Lesen als langsam (sonst unter einer Sekunde).
 const SLOW_READ_MS = 4000;
+// Längste Kante des Scan-Fotos im Stapel: klein, weil der Stapel in localStorage liegt.
+const STACK_PHOTO_EDGE = 200;
 
 const ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,image/webp,image/tiff,.heic,.heif';
 
@@ -133,6 +136,8 @@ const Scanner: React.FC = () => {
   const settledPhase = useRef<Phase>('idle');
   // Entzerrte Karte des letzten Scans für den Bildvergleich (nur wenn der Kartenrand gefunden wurde).
   const scanImage = useRef<string | null>(null);
+  // Dasselbe als Ersatzbild für den Stapel – auch wenn der Kartenrand fehlte.
+  const scanPhoto = useRef<string | null>(null);
   // Reverse Holo ist auf dem Foto nicht vom normalen Druck zu unterscheiden
   // (gleicher Text) – deshalb von Hand; bleibt für einen ganzen Stapel an.
   const [reverse, setReverse] = useState(false);
@@ -156,6 +161,8 @@ const Scanner: React.FC = () => {
   const [lastSortKey, setLastSortKey] = useState<string | null>(null);
   const addCollect = stackApi.add;
   const addSort = sortApi.add;
+  const setCollectPhoto = stackApi.setPhoto;
+  const setSortPhoto = sortApi.setPhoto;
   const addEntry = useCallback(
     (entry: NewStackEntry) => {
       if (purposeRef.current === 'sort') {
@@ -199,7 +206,8 @@ const Scanner: React.FC = () => {
 
   const variantNow = (): CatalogVariant => (reverseRef.current ? 'reverse' : 'normal');
   const addToStack = useCallback(
-    (c: RankedCandidate) =>
+    (c: RankedCandidate) => {
+      const lang = langRef.current;
       addEntry({
         cardId: c.cardId,
         setId: c.setId,
@@ -207,10 +215,19 @@ const Scanner: React.FC = () => {
         localId: c.localId,
         name: c.name,
         image: c.image,
-        lang: langRef.current,
+        lang,
         variant: reverseRef.current ? 'reverse' : 'normal',
-      }),
-    [addEntry]
+      });
+      // Kein Katalogbild (vor allem japanische Karten): das eigene Foto zeigen.
+      const photo = scanPhoto.current;
+      if (!photo || catalogCardImageSources(lang, c, c.setId).length > 0) return;
+      const setPhoto = purposeRef.current === 'sort' ? setSortPhoto : setCollectPhoto;
+      void shrinkDataUrl(photo, STACK_PHOTO_EDGE).then(
+        (small) => small && setPhoto(c.cardId, lang, small),
+        () => undefined
+      );
+    },
+    [addEntry, setCollectPhoto, setSortPhoto]
   );
 
   const setLang = (next: CatalogLang) => {
@@ -301,6 +318,7 @@ const Scanner: React.FC = () => {
         setOcr(null);
         setPreview(null);
         scanImage.current = null;
+        scanPhoto.current = null;
       }
       setPhase((p) => {
         if (p !== 'reading' && p !== 'searching') settledPhase.current = p;
@@ -324,6 +342,7 @@ const Scanner: React.FC = () => {
         setOcr(result);
         setPreview(result.preview ?? (dataUrl.startsWith('data:image/heic') ? null : dataUrl));
         scanImage.current = pictured ? (result.preview ?? null) : null;
+        scanPhoto.current = result.preview ?? null;
         if (fromCamera) setResults([]);
         if (!readable) {
           setInfo(parsed);

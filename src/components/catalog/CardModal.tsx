@@ -86,7 +86,7 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, setId
             <FallbackImage
               sources={catalogCardImageSources(lang, card, setId, 'high', englishImage)}
               alt={card.name}
-              showLanguageBadge={lang === 'de'}
+              showLanguageBadge={lang !== 'en'}
               className="w-full rounded-lg shadow"
               fallback={
                 <div className="aspect-[5/7] rounded-lg bg-gray-100 dark:bg-gray-900 flex items-center justify-center text-sm text-gray-400">

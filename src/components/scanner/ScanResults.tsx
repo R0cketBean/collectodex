@@ -81,7 +81,7 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
       sources={catalogCardImageSources(lang, c, c.setId, 'low', englishCardImageBase(c.serieId, c.setId, c.localId))}
       alt={c.name}
       loading="lazy"
-      showLanguageBadge={lang === 'de'}
+      showLanguageBadge={lang !== 'en'}
       className="h-full w-full object-contain"
     />
   );

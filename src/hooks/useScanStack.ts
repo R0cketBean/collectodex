@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchCard, summarizePricing } from '../services/tcgdex';
-import type { CatalogVariant } from '../types/models';
+import type { CatalogLang, CatalogVariant } from '../types/models';
 import {
   addToStack,
   parseStack,
+  setPhoto,
   setPrice,
   setQuantity,
   setVariant,
@@ -33,6 +34,13 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(stack));
     } catch {
+      // Speicher voll: lieber ohne Fotos sichern als den Stapel verlieren.
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(stack.map(({ photo: _photo, ...e }) => e)));
+        return;
+      } catch {
+        // Auch das ging nicht.
+      }
       // Ohne Speicher lebt der Stapel nur bis zum Schließen.
     }
   }, [stack, storageKey]);
@@ -87,6 +95,10 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
     setQuantity: useCallback((key: string, quantity: number) => setStack((s) => setQuantity(s, key, quantity)), []),
     setVariant: useCallback(
       (key: string, variant: CatalogVariant) => setStack((s) => setVariant(s, key, variant)),
+      []
+    ),
+    setPhoto: useCallback(
+      (cardId: string, lang: CatalogLang, photo: string) => setStack((s) => setPhoto(s, cardId, lang, photo)),
       []
     ),
     remove: useCallback((key: string) => setStack((s) => s.filter((e) => e.key !== key)), []),

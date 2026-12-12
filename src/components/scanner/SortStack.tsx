@@ -162,7 +162,9 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, onThreshold, on
                     sources={catalogCardImageSources(e.lang, { localId: e.localId, image: e.image }, e.setId, 'low')}
                     alt=""
                     loading="lazy"
+                    showLanguageBadge={e.lang !== 'en'}
                     className="h-full w-full object-contain"
+                    fallback={e.photo ? <img src={e.photo} alt="" title="Dein Scan – im Katalog liegt kein Bild vor" className="h-full w-full object-cover" /> : null}
                   />
                 </button>
                 <div className="min-w-0 flex-1">

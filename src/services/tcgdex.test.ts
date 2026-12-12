@@ -194,7 +194,7 @@ describe('Katalogsprachen', () => {
     expect(displaySetName('Zenit der Könige')).toBe('Zenit der Könige');
   });
 
-  it('nimmt für englische Sets das englische Bild und pokemontcg.io, für japanische nur TCGdex', () => {
+  it('nimmt für englische Sets das englische Bild und pokemontcg.io, für japanische das englische Bild mit demselben Motiv', () => {
     const en = { image: 'https://assets.tcgdex.net/en/base/base1/4', localId: '4' };
     expect(catalogCardImageSources('en', en, 'base1').map((s) => s.url)).toEqual([
       'https://assets.tcgdex.net/en/base/base1/4/low.webp',
@@ -205,6 +205,10 @@ describe('Katalogsprachen', () => {
       { url: 'https://assets.tcgdex.net/ja/SV/SV2a/201/high.webp', lang: 'ja' },
     ]);
     expect(catalogCardImageSources('ja', { localId: '1' }, 'SV2a')).toEqual([]);
+    // Ninja Spinner: ohne japanisches Bild, Xerneas gibt es in Chaos Rising.
+    expect(catalogCardImageSources('ja', { localId: '042' }, 'M4')).toEqual([
+      { url: 'https://assets.tcgdex.net/en/me/me04/042/low.webp', lang: 'en' },
+    ]);
   });
 
   it('zeigt für japanische Sets kein englisches Ersatzlogo', () => {

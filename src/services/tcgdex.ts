@@ -8,6 +8,7 @@
 
 import { JAPANESE_SET_ALIASES, japaneseSetName } from '../data/japaneseSetNames';
 import type { CatalogLang } from '../types/models';
+import { englishTwinImage } from './jpArtwork';
 
 const API_ROOT = 'https://api.tcgdex.net/v2';
 const ASSET_ROOT = 'https://assets.tcgdex.net';
@@ -223,7 +224,8 @@ export const setLogoSources = (
 
 /**
  * Kartenbild-Quellen für eine Katalogsprache. Deutsch weicht auf Englisch aus,
- * Englisch auf pokemontcg.io; für Japanisch gibt es nur das Bild von TCGdex.
+ * Englisch auf pokemontcg.io, Japanisch auf die englische Karte mit demselben
+ * Motiv (services/jpArtwork.ts).
  */
 export const catalogCardImageSources = (
   lang: Lang,
@@ -232,7 +234,13 @@ export const catalogCardImageSources = (
   quality: 'low' | 'high' = 'low',
   englishBase?: string
 ): ImageSource[] => {
-  if (lang === 'ja') return card.image ? [{ url: `${card.image}/${quality}.webp`, lang }] : [];
+  if (lang === 'ja') {
+    const twin = englishTwinImage(setId, card.localId);
+    return [
+      ...(card.image ? [{ url: `${card.image}/${quality}.webp`, lang }] : []),
+      ...(twin ? [{ url: `${twin}/${quality}.webp`, lang: 'en' as const }] : []),
+    ];
+  }
   if (lang === 'en') {
     return [
       ...(card.image ? [{ url: `${card.image}/${quality}.webp`, lang }] : []),
