@@ -135,7 +135,7 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
             </div>
             {chips(best)}
             <PriceBlock price={prices[best.cardId]} loaded={best.cardId in prices} reverse={reverse} />
-            <div className="mt-2 text-xs text-pokemon-blue dark:text-blue-300">{viewOnly ? 'Details und Bestand ansehen →' : 'Details und „In Sammlung übernehmen“ →'}</div>
+            <div className="mt-2 text-xs text-pokemon-blue dark:text-blue-300">{viewOnly ? 'Details ansehen →' : 'Details und „In Sammlung übernehmen“ →'}</div>
           </div>
         </button>
         {stackButton(best, 'top-2 right-2')}

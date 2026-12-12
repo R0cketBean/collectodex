@@ -53,7 +53,7 @@ export interface CardModalProps {
   cardmarketUrl?: string;
   /** Vorauswahl beim Übernehmen, z. B. Reverse Holo aus dem Kartenscanner. */
   initialVariant?: CatalogVariant;
-  /** Nur ansehen: Bestand als Info, ohne Abhaken, Löschen und Übernehmen. */
+  /** Nur ansehen: vorhandener Bestand als Info (kein „fehlt noch“), ohne Abhaken, Löschen und Übernehmen. */
   readOnly?: boolean;
   onClose: () => void;
 }
@@ -137,13 +137,15 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, setId
               {cardmarketUrl ? 'Auf Cardmarket öffnen' : 'Auf Cardmarket suchen'}
             </button>
 
-            <h3 className="mt-6 text-sm font-semibold text-gray-900 dark:text-gray-100">Dein Bestand</h3>
+            {(!readOnly || ownership.variants.length > 0) && (
+              <h3 className="mt-6 text-sm font-semibold text-gray-900 dark:text-gray-100">Dein Bestand</h3>
+            )}
             {readOnly ? (
-              <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
-                {ownership.variants.length === 0
-                  ? 'Noch nicht in deiner Sammlung'
-                  : `Schon in deiner Sammlung${hasReverse ? `: ${ownership.variants.map(variantLabel).join(', ')}` : ''}`}
-              </p>
+              ownership.variants.length > 0 && (
+                <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                  Schon in deiner Sammlung{hasReverse ? `: ${ownership.variants.map(variantLabel).join(', ')}` : ''}
+                </p>
+              )
             ) : (
             <div className="mt-2 flex flex-wrap gap-2">
               {(['normal', ...(hasReverse ? ['reverse'] : [])] as CatalogVariant[]).map((variant) => {

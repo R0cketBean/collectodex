@@ -43,9 +43,10 @@ describe('Kartenansicht beim Sichten', () => {
     ACTIONS.forEach((label) => expect(screen.queryByText(label)).toBeNull());
   });
 
-  it('sagt, wenn die Karte noch fehlt', () => {
+  it('schweigt über den Bestand, wenn die Karte nicht in der Sammlung ist', () => {
     show(true, none);
-    expect(screen.getByText('Noch nicht in deiner Sammlung')).toBeTruthy();
+    expect(screen.queryByText('Dein Bestand')).toBeNull();
+    expect(screen.queryByText(/Sammlung/)).toBeNull();
   });
 
   it('behält im Katalog und beim Sammeln alle Knöpfe', () => {
