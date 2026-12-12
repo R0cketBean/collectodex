@@ -4,7 +4,10 @@
 // Ausgelöst wird, wenn
 // - das Bild einige Takte lang ruhig ist (Karte liegt still, Hand ist weg),
 // - überhaupt etwas zu sehen ist (genug Kontrast, kein leeres Bild) und
-// - es sich seit der letzten Aufnahme deutlich verändert hat (neue Karte).
+// - sich seit der letzten Aufnahme ein Bildbereich deutlich verändert hat (neue
+//   Karte). Bereichsweise, weil die Karte in einer Schale nur einen kleinen Teil
+//   des Bilds füllt: Im Mittel ändert ein Wechsel dort fast nichts.
+// War eine Aufnahme unlesbar (Kamera stellt noch scharf), gibt es weitere Versuche.
 // Ohne Abhängigkeit vom Browser, damit es testbar bleibt und später auch in
 // einer mobilen App laufen kann (#173).
 
@@ -29,6 +32,23 @@ export const frameDifference = (a: GrayFrame, b: GrayFrame) => {
   return sum / a.length;
 };
 
+const BLOCK = 8;
+/** Abweichung des am stärksten veränderten Bereichs (8 × 8 Pixel); `width` ist die Bildbreite. */
+export const blockDifference = (a: GrayFrame, b: GrayFrame, width: number) => {
+  if (a.length !== b.length || a.length === 0) return 255;
+  const height = a.length / width;
+  let max = 0;
+  for (let top = 0; top + BLOCK <= height; top += BLOCK) {
+    for (let left = 0; left + BLOCK <= width; left += BLOCK) {
+      let sum = 0;
+      for (let y = top; y < top + BLOCK; y++)
+        for (let x = left; x < left + BLOCK; x++) sum += Math.abs(a[y * width + x] - b[y * width + x]);
+      max = Math.max(max, sum / (BLOCK * BLOCK));
+    }
+  }
+  return max;
+};
+
 /** Standardabweichung der Helligkeit – ein leeres, einfarbiges Bild hat kaum welche. */
 export const frameContrast = (f: GrayFrame) => {
   if (f.length === 0) return 0;
@@ -41,14 +61,19 @@ export const frameContrast = (f: GrayFrame) => {
 };
 
 export interface AutoCaptureOptions {
-  /** Höchste Abweichung zum vorigen Bild, die noch als „ruhig“ gilt. */
+  /** Breite der Bilder in Pixeln. */
+  width: number;
+  /** Höchste Abweichung zum vorigen Bild, die noch als „ruhig“ gilt (im Mittel und je Bereich). */
   stillThreshold?: number;
+  stillBlockThreshold?: number;
   /** So viele ruhige Bilder in Folge, bevor ausgelöst wird. */
   stillFrames?: number;
-  /** Mindestabweichung zur letzten Aufnahme, damit es als neue Karte zählt. */
+  /** Mindestabweichung eines Bereichs zur letzten Aufnahme, damit es als neue Karte zählt. */
   changeThreshold?: number;
   /** Mindestkontrast, damit überhaupt etwas im Bild ist. */
   minContrast?: number;
+  /** So viele weitere Versuche nach unlesbaren Aufnahmen. */
+  maxRetries?: number;
 }
 
 export interface AutoCapture {
@@ -56,33 +81,70 @@ export interface AutoCapture {
   feed: (frame: GrayFrame) => boolean;
   /** Vergessen, was zuletzt aufgenommen wurde (z. B. nach Kamerawechsel). */
   reset: () => void;
+  /** Das aktuelle Bild wurde von Hand aufgenommen und zählt als erledigt. */
+  captured: () => void;
+  /** Die letzte Aufnahme war unlesbar: nach kurzer Pause noch einmal versuchen. */
+  retry: () => void;
+  /** Das Bild wird ab jetzt anders gedreht: Gemerktes mitdrehen, damit dieselbe Karte nicht als neue zählt. */
+  remap: (transform: (frame: GrayFrame) => GrayFrame) => void;
 }
 
 export const createAutoCapture = ({
+  width,
   stillThreshold = 4,
+  stillBlockThreshold = 12,
   stillFrames = 4,
-  changeThreshold = 12,
+  changeThreshold = 16,
   minContrast = 18,
-}: AutoCaptureOptions = {}): AutoCapture => {
+  maxRetries = 2,
+}: AutoCaptureOptions): AutoCapture => {
   let previous: GrayFrame | null = null;
   let lastCaptured: GrayFrame | null = null;
   let still = 0;
+  let retries = 0;
+  let retryPending = false;
 
   return {
     feed(frame) {
-      still = previous && frameDifference(frame, previous) <= stillThreshold ? still + 1 : 0;
+      const quiet =
+        previous !== null &&
+        frameDifference(frame, previous) <= stillThreshold &&
+        blockDifference(frame, previous, width) <= stillBlockThreshold;
+      still = quiet ? still + 1 : 0;
       previous = frame;
       if (still < stillFrames) return false;
       if (frameContrast(frame) < minContrast) return false;
-      if (lastCaptured && frameDifference(frame, lastCaptured) < changeThreshold) return false;
+      const changed = !lastCaptured || blockDifference(frame, lastCaptured, width) >= changeThreshold;
+      if (!changed && !retryPending) return false;
+      if (changed) retries = 0;
+      retryPending = false;
       lastCaptured = frame;
       still = 0;
       return true;
+    },
+    captured() {
+      if (previous) lastCaptured = previous;
+      retries = 0;
+      retryPending = false;
+      still = 0;
+    },
+    retry() {
+      if (retries >= maxRetries) return;
+      retries++;
+      retryPending = true;
+      // Rund eine Sekunde länger warten: Meist stellt die Kamera noch scharf.
+      still = -4;
+    },
+    remap(transform) {
+      previous = previous && transform(previous);
+      lastCaptured = lastCaptured && transform(lastCaptured);
     },
     reset() {
       previous = null;
       lastCaptured = null;
       still = 0;
+      retries = 0;
+      retryPending = false;
     },
   };
 };

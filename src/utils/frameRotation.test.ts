@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectRotation, rotateSquare } from './frameRotation';
+import { createRotationTracker, rotateSquare } from './frameRotation';
 
 const SIZE = 48;
 // Unsymmetrisches Motiv: helles „L“ auf dunklem Grund, wie eine Karte mit Text unten links.
@@ -26,23 +26,47 @@ describe('rotateSquare', () => {
   });
 });
 
-describe('detectRotation', () => {
-  it('erkennt, um wie viel das Bild zurückgedreht werden muss', () => {
-    const before = scene();
-    // Kamera hat das Bild um 90° gegen den Uhrzeigersinn gedreht → 1× im Uhrzeigersinn zurück.
-    expect(detectRotation(before, rotateSquare(before, SIZE, 3), SIZE)).toBe(1);
-    expect(detectRotation(before, rotateSquare(before, SIZE, 1), SIZE)).toBe(3);
-    expect(detectRotation(before, rotateSquare(before, SIZE, 2), SIZE)).toBe(2);
+describe('createRotationTracker', () => {
+  const black = new Uint8Array(SIZE * SIZE);
+  /** Speist die Bilder nacheinander ein und liefert die Drehung am Ende. */
+  const run = (frames: [Uint8Array, boolean][], turns = 0) => {
+    const tracker = createRotationTracker(SIZE);
+    return frames.reduce((t, [raw, portrait]) => tracker.feed(raw, portrait, t), turns);
+  };
+  const upright: [Uint8Array, boolean] = [scene(), true];
+  const left: [Uint8Array, boolean] = [rotateSquare(scene(), SIZE, 3), false];
+  const right: [Uint8Array, boolean] = [rotateSquare(scene(), SIZE, 1), false];
+  const flipped: [Uint8Array, boolean] = [rotateSquare(scene(), SIZE, 2), true];
+
+  it('gleicht Drehungen in alle Richtungen aus', () => {
+    expect(run([upright, upright, left, left])).toBe(1);
+    expect(run([upright, upright, right, right])).toBe(3);
+    expect(run([upright, upright, flipped, flipped])).toBe(2);
   });
 
-  it('sieht in ruhigen oder leicht bewegten Bildern keine Drehung', () => {
-    expect(detectRotation(scene(), scene(), SIZE)).toBe(0);
-    expect(detectRotation(scene(), scene(1), SIZE)).toBe(0);
+  it('kehrt zurück, wenn das iPhone wieder zurückdreht', () => {
+    expect(run([upright, upright, left, left, upright, upright])).toBe(0);
   });
 
-  it('hält eine andere Karte nicht für eine Drehung', () => {
-    const other = new Uint8Array(SIZE * SIZE).fill(30);
-    for (let y = 10; y < 20; y++) for (let x = 5; x < 45; x++) other[y * SIZE + x] = 200;
-    expect(detectRotation(scene(), other, SIZE)).toBe(0);
+  it('verpasst die Drehung nicht, wenn dazwischen schwarze oder verwischte Bilder kommen', () => {
+    const blurred = scene().map((v) => Math.round(v / 2 + 60));
+    expect(run([upright, upright, [black, true], [black, true], [blurred, false], left, left])).toBe(1);
+  });
+
+  it('verträgt eine andere Belichtung nach der Drehung', () => {
+    const brighter = left[0].map((v) => Math.min(255, v + 30));
+    expect(run([upright, upright, [brighter, false], [brighter, false]])).toBe(1);
+  });
+
+  it('korrigiert auch, wenn die Karte dabei verrutscht ist', () => {
+    const moved = rotateSquare(scene(8), SIZE, 3);
+    expect(run([upright, upright, [moved, false], [moved, false]])).toBe(1);
+  });
+
+  it('dreht bei ruhigem Bild, kleiner Bewegung oder anderer Karte nicht', () => {
+    const other = scene().map((v, i) => ((i % SIZE) % 8 < 4 ? 200 : v));
+    expect(run([upright, upright, upright])).toBe(0);
+    expect(run([upright, upright, [scene(1), true], [scene(1), true]])).toBe(0);
+    expect(run([upright, upright, [other, true], [other, true]])).toBe(0);
   });
 });

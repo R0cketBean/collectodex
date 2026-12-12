@@ -64,6 +64,8 @@ export interface OcrResult {
   height: number;
   /** Karte im Foto gefunden und entzerrt; sonst wurde das ganze Bild gelesen. */
   cardDetected: boolean;
+  /** Vierteldrehungen im Uhrzeigersinn, mit denen das Bild aufrecht steht; fehlt, wenn die Lage unklar war. */
+  turn?: 0 | 1 | 2 | 3;
   lines: OcrLine[];
   /** Die gelesene (entzerrte) Karte als JPEG-Data-URL; null, wenn keine erzeugt wurde. */
   preview?: string | null;

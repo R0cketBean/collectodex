@@ -42,7 +42,12 @@ const downloadText = (text: string, fileName: string) => {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Große Anzeige der zuletzt gesichteten Karte – zum Sortieren auf zwei Haufen, ohne zu lesen. */
-export const SortVerdictBanner: React.FC<{ entry: StackEntry | undefined; threshold: number }> = ({ entry, threshold }) => {
+export const SortVerdictBanner: React.FC<{
+  entry: StackEntry | undefined;
+  threshold: number;
+  /** Zusatz, wenn die Karte schon im Stapel lag (countNote). */
+  note?: string | null;
+}> = ({ entry, threshold, note }) => {
   if (!entry) return null;
   const verdict = sortVerdict(entry, threshold);
   const price = unitPrice(entry);
@@ -64,9 +69,30 @@ export const SortVerdictBanner: React.FC<{ entry: StackEntry | undefined; thresh
         {entry.name} · {entry.setName} · {entry.localId}
         {entry.variant === 'reverse' ? ' · Reverse Holo' : ''}
       </div>
+      {note && <div className="mt-2 text-sm font-semibold">{note}</div>}
     </div>
   );
 };
+
+/** Steht anstelle der großen Anzeige, solange es für die aktuelle Karte kein sicheres Ergebnis gibt. */
+export const ScanNotice: React.FC<{ title: string; text: string; tone?: 'neutral' | 'warning' }> = ({
+  title,
+  text,
+  tone = 'warning',
+}) => (
+  <div
+    role="status"
+    aria-live="polite"
+    className={`mt-3 rounded-xl border-2 px-4 py-3 ${
+      tone === 'warning'
+        ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100'
+        : 'border-gray-300 bg-gray-100 text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200'
+    }`}
+  >
+    <div className="text-2xl font-bold">{title}</div>
+    <div className="mt-0.5 text-sm opacity-90">{text}</div>
+  </div>
+);
 
 interface SortStackProps {
   stack: StackEntry[];

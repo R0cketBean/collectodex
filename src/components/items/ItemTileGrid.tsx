@@ -1,6 +1,8 @@
 import React from 'react';
-import { MagnifyingGlassPlusIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import { Link } from 'react-router-dom';
+import { MagnifyingGlassPlusIcon, PhotoIcon, RectangleStackIcon } from '@heroicons/react/24/outline';
 import type { CollectionItem } from '../../types/models';
+import { catalogCardHref } from '../../utils/catalogItem';
 import { countImages, getPrimaryImage } from '../../utils/itemImages';
 import { formatEur, formatSignedEur } from '../../utils/format';
 import Thumbnail from '../common/Thumbnail';
@@ -133,18 +135,30 @@ const ItemTileGrid: React.FC<ItemTileGridProps> = ({
               />
             </label>
 
-            {imageCount > 0 && (
-              <button
-                type="button"
-                onClick={() => onOpenImages(item)}
-                title={imageCount > 1 ? `${imageCount} Bilder ansehen` : 'Bild vergrößern'}
-                aria-label={`Bilder von ${name} ansehen`}
-                className="absolute right-2 top-2 flex h-7 items-center gap-1 rounded-md bg-white/90 dark:bg-gray-900/80 px-1.5 text-gray-700 dark:text-gray-200 shadow opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-pokemon-blue"
-              >
-                <MagnifyingGlassPlusIcon className="h-4 w-4" aria-hidden="true" />
-                {imageCount > 1 && <span className="text-xs tabular-nums">{imageCount}</span>}
-              </button>
-            )}
+            <div className="absolute right-2 top-2 flex gap-1">
+              {item.catalog && (
+                <Link
+                  to={catalogCardHref(item.catalog)}
+                  title="Im Katalog öffnen"
+                  aria-label={`${name} im Katalog öffnen`}
+                  className="flex h-7 items-center rounded-md bg-white/90 dark:bg-gray-900/80 px-1.5 text-gray-700 dark:text-gray-200 shadow opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-pokemon-blue"
+                >
+                  <RectangleStackIcon className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              )}
+              {imageCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenImages(item)}
+                  title={imageCount > 1 ? `${imageCount} Bilder ansehen` : 'Bild vergrößern'}
+                  aria-label={`Bilder von ${name} ansehen`}
+                  className="flex h-7 items-center gap-1 rounded-md bg-white/90 dark:bg-gray-900/80 px-1.5 text-gray-700 dark:text-gray-200 shadow opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-pokemon-blue"
+                >
+                  <MagnifyingGlassPlusIcon className="h-4 w-4" aria-hidden="true" />
+                  {imageCount > 1 && <span className="text-xs tabular-nums">{imageCount}</span>}
+                </button>
+              )}
+            </div>
           </li>
         );
       })}

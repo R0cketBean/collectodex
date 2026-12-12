@@ -77,6 +77,14 @@ describe('parseOutput', () => {
   });
 });
 
+describe('parseOutput: Lage der Karte', () => {
+  it('reicht nur gültige Vierteldrehungen durch', () => {
+    const turn = (value: unknown) => cardOcr.parseOutput({ lines: [], turn: value }).turn;
+    expect([0, 1, 2, 3].map(turn)).toEqual([0, 1, 2, 3]);
+    expect([4, -1, '1', null, undefined].map(turn)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+});
+
 describe('createWorker', () => {
   /** Nachgebautes Hilfsprogramm: antwortet auf Aufträge über `reply`. */
   const fakeProgram = (reply: (job: { image: string }) => object | null, { ready = true } = {}) => {

@@ -52,6 +52,21 @@ export const addToStack = (stack: StackEntry[], entry: NewStackEntry): StackEntr
   return [{ ...entry, key, quantity }, ...stack];
 };
 
+/**
+ * Was beim letzten Scan oder Klick mit der Karte geschah: neu im Stapel, Anzahl
+ * erhöht oder als dieselbe liegende Karte erkannt und nicht noch einmal gezählt.
+ */
+export type CountKind = 'new' | 'more' | 'repeat';
+
+/** Hinweis, wenn die Karte schon im Stapel lag; `null` bei einer neuen Karte. */
+export const countNote = (kind: CountKind, quantity: number): string | null => {
+  if (kind === 'more') return `Bereits im Stapel – Anzahl auf ${quantity} erhöht`;
+  if (kind === 'repeat') {
+    return `Bereits im Stapel (${quantity}×) – nicht noch einmal gezählt. Weiteres Exemplar? „Jetzt scannen“ klicken.`;
+  }
+  return null;
+};
+
 /** Anzahl setzen; 0 oder weniger entfernt die Karte. */
 export const setQuantity = (stack: StackEntry[], key: string, quantity: number): StackEntry[] =>
   quantity < 1
