@@ -75,6 +75,8 @@ interface OpenCard {
   localId: string;
   name: string;
   image?: string;
+  /** Eigenes Scan-Foto als Ersatz für ein fehlendes Katalogbild. */
+  photo?: string;
   lang: CatalogLang;
   variant: CatalogVariant;
 }
@@ -92,8 +94,9 @@ const LANG_FROM_CODE: Record<string, CatalogLang> = { DE: 'de', EN: 'en' };
 type Phase = 'idle' | 'reading' | 'searching' | 'done' | 'error';
 // Ab hier gilt das Lesen als langsam (sonst unter einer Sekunde).
 const SLOW_READ_MS = 4000;
-// Längste Kante des Scan-Fotos im Stapel: klein, weil der Stapel in localStorage liegt.
-const STACK_PHOTO_EDGE = 200;
+// Längste Kante des Scan-Fotos im Stapel: groß genug für die Kartenansicht, aber
+// begrenzt (bis rund 32 KB je Karte), weil der Stapel in localStorage liegt.
+const STACK_PHOTO_EDGE = 480;
 
 const ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,image/webp,image/tiff,.heic,.heif';
 
@@ -644,7 +647,15 @@ const Scanner: React.FC = () => {
                       confident={confident}
                       lang={lang}
                       reverse={reverse}
-                      onOpen={(c) => setSelected({ ...c, lang, variant: variantNow() })}
+                      onOpen={(c) =>
+                        setSelected({
+                          ...c,
+                          lang,
+                          variant: variantNow(),
+                          // Das Foto zeigt die gescannte Karte, also nur beim besten Treffer.
+                          photo: c === results[0] ? (scanPhoto.current ?? undefined) : undefined,
+                        })
+                      }
                       onAddToStack={stackMode || purpose === 'sort' ? addToStack : undefined}
                       inStack={(c) => activeStack.some((e) => e.key === stackKey({ cardId: c.cardId, lang, variant: variantNow() }))}
                     />
@@ -746,6 +757,7 @@ const Scanner: React.FC = () => {
           setId={selected.setId}
           setName={selected.setName}
           lang={selected.lang}
+          photo={selected.photo}
           initialVariant={selected.variant}
           strictLanguage
           onAdded={(category, _id, name) => {
