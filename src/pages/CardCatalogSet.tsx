@@ -390,7 +390,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
                     sources={catalogCardImageSources(lang, card, setId, 'low', englishImages[card.localId])}
                     alt={card.name}
                     loading="lazy"
-                    showLanguageBadge={lang === 'de'}
+                    showLanguageBadge={lang !== 'en'}
                     className="h-full w-full object-contain"
                     fallback={<span className="text-xs text-gray-400 p-2 text-center">Kein Bild</span>}
                   />

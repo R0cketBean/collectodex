@@ -36,6 +36,8 @@ export interface CardModalProps {
   card: CardBrief;
   detail?: CardDetail;
   englishImage?: string;
+  /** Eigenes Scan-Foto (Data-URL); erscheint, wenn der Katalog kein Bild hat. */
+  photo?: string;
   setId: string;
   /** Anzeigename des Sets (bei japanischen Sets der englische). */
   setName?: string;
@@ -58,7 +60,7 @@ export interface CardModalProps {
   onClose: () => void;
 }
 
-const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, setId, setName, lang, ownership, categories, onToggle, onAdd, onUnlink, onDelete, initialVariant = 'normal', cardmarketUrl, readOnly = false, onClose }) => {
+const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo, setId, setName, lang, ownership, categories, onToggle, onAdd, onUnlink, onDelete, initialVariant = 'normal', cardmarketUrl, readOnly = false, onClose }) => {
   const price = detail ? summarizePricing(detail) : null;
   // Reverse auch dann, wenn TCGdex die Fassung (noch) nicht kennt, Cardmarket aber einen Reverse-Preis hat.
   const hasReverse = lang !== 'ja' && (Boolean(detail?.variants?.reverse) || (price?.reverseTrend ?? null) !== null);
@@ -88,12 +90,21 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, setId
             <FallbackImage
               sources={catalogCardImageSources(lang, card, setId, 'high', englishImage)}
               alt={card.name}
-              showLanguageBadge={lang === 'de'}
+              showLanguageBadge={lang !== 'en'}
               className="w-full rounded-lg shadow"
               fallback={
-                <div className="aspect-[5/7] rounded-lg bg-gray-100 dark:bg-gray-900 flex items-center justify-center text-sm text-gray-400">
-                  Kein Bild
-                </div>
+                photo ? (
+                  <figure>
+                    <img src={photo} alt={`Dein Scan von ${card.name}`} className="w-full rounded-lg shadow" />
+                    <figcaption className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                      Dein Scan – im Katalog liegt kein Bild vor
+                    </figcaption>
+                  </figure>
+                ) : (
+                  <div className="aspect-[5/7] rounded-lg bg-gray-100 dark:bg-gray-900 flex items-center justify-center text-sm text-gray-400">
+                    Kein Bild
+                  </div>
+                )
               }
             />
           </div>

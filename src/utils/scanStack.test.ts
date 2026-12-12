@@ -3,6 +3,7 @@ import {
   addToStack,
   countNote,
   parseStack,
+  setPhoto,
   setPrice,
   setQuantity,
   setVariant,
@@ -101,6 +102,22 @@ describe('Preise und Summe', () => {
     s = addToStack(s, card('sv01-2', { variant: 'reverse', price: price(0.1, 0.31) }));
     s = addToStack(s, card('sv01-3', { price: null }));
     expect(stackTotals(s, 'trend')).toEqual({ cards: 5, value: 0.61, unpriced: 1 });
+  });
+});
+
+describe('setPhoto', () => {
+  const photo = 'data:image/webp;base64,AA';
+
+  it('trägt das Foto nur bei der gescannten Karte ein und behält das erste', () => {
+    const stack = setPhoto(addToStack(addToStack([], card('M4-081', { lang: 'ja' })), card('M4-082', { lang: 'ja' })), 'M4-081', 'ja', photo);
+    expect(stack.map((e) => e.photo)).toEqual([undefined, photo]);
+    expect(setPhoto(stack, 'M4-081', 'ja', 'data:image/webp;base64,BB')[1].photo).toBe(photo);
+  });
+
+  it('übersteht das Speichern; fremde Adressen fallen weg', () => {
+    const stack = addToStack([], card('M4-081', { lang: 'ja', photo }));
+    expect(parseStack(JSON.parse(JSON.stringify(stack)))[0].photo).toBe(photo);
+    expect(parseStack([{ ...stack[0], photo: 'https://example.com/x.png' }])[0].photo).toBeUndefined();
   });
 });
 

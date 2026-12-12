@@ -27,6 +27,8 @@ export interface StackEntry {
   localId: string;
   name: string;
   image?: string;
+  /** Verkleinertes eigenes Scan-Foto (Data-URL), wenn der Katalog kein Bild hat. */
+  photo?: string;
   lang: CatalogLang;
   variant: CatalogVariant;
   quantity: number;
@@ -86,6 +88,10 @@ export const setVariant = (stack: StackEntry[], key: string, variant: CatalogVar
   }
   return stack.map((e) => (e.key === key ? { ...e, variant, key: nextKey } : e));
 };
+
+/** Scan-Foto nachtragen; ein schon vorhandenes bleibt. */
+export const setPhoto = (stack: StackEntry[], cardId: string, lang: CatalogLang, photo: string): StackEntry[] =>
+  stack.map((e) => (e.cardId === cardId && e.lang === lang && !e.photo ? { ...e, photo } : e));
 
 /** Preise nachtragen, sobald sie geladen sind. */
 export const setPrice = (
@@ -151,6 +157,7 @@ export const parseStack = (raw: unknown): StackEntry[] => {
       localId: str('localId'),
       name: str('name'),
       image: str('image') || undefined,
+      ...(str('photo').startsWith('data:image/') ? { photo: str('photo') } : {}),
       lang: r.lang,
       variant,
       quantity,

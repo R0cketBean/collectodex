@@ -31,6 +31,8 @@ interface CatalogCardDialogProps {
   /** Schon geladene Details (Preise); sonst werden sie hier geladen. */
   detail?: CardDetail;
   englishImage?: string;
+  /** Eigenes Scan-Foto, falls der Katalog kein Bild hat (Kartenscanner). */
+  photo?: string;
   initialVariant?: CatalogVariant;
   /** Sprache der Karte sicher bekannt (Scanner): Cardmarket-Links immer danach filtern. */
   strictLanguage?: boolean;
@@ -48,6 +50,7 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
   lang,
   detail: givenDetail,
   englishImage,
+  photo,
   initialVariant,
   strictLanguage = false,
   readOnly = false,
@@ -111,6 +114,7 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
       card={card}
       detail={detail}
       englishImage={englishImage}
+      photo={photo}
       setId={setId}
       setName={setName}
       lang={lang}
