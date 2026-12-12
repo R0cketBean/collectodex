@@ -42,7 +42,12 @@ const downloadText = (text: string, fileName: string) => {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Große Anzeige der zuletzt gesichteten Karte – zum Sortieren auf zwei Haufen, ohne zu lesen. */
-export const SortVerdictBanner: React.FC<{ entry: StackEntry | undefined; threshold: number }> = ({ entry, threshold }) => {
+export const SortVerdictBanner: React.FC<{
+  entry: StackEntry | undefined;
+  threshold: number;
+  /** Zusatz, wenn die Karte schon im Stapel lag (countNote). */
+  note?: string | null;
+}> = ({ entry, threshold, note }) => {
   if (!entry) return null;
   const verdict = sortVerdict(entry, threshold);
   const price = unitPrice(entry);
@@ -64,6 +69,7 @@ export const SortVerdictBanner: React.FC<{ entry: StackEntry | undefined; thresh
         {entry.name} · {entry.setName} · {entry.localId}
         {entry.variant === 'reverse' ? ' · Reverse Holo' : ''}
       </div>
+      {note && <div className="mt-2 text-sm font-semibold">{note}</div>}
     </div>
   );
 };
@@ -84,9 +90,7 @@ export const ScanNotice: React.FC<{ title: string; text: string; tone?: 'neutral
     }`}
   >
     <div className="text-2xl font-bold">{title}</div>
-    <div className="mt-0.5 truncate text-sm opacity-90" title={text}>
-      {text}
-    </div>
+    <div className="mt-0.5 text-sm opacity-90">{text}</div>
   </div>
 );
 

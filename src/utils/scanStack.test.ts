@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addToStack,
+  countNote,
   parseStack,
   setPrice,
   setQuantity,
@@ -100,6 +101,17 @@ describe('Preise und Summe', () => {
     s = addToStack(s, card('sv01-2', { variant: 'reverse', price: price(0.1, 0.31) }));
     s = addToStack(s, card('sv01-3', { price: null }));
     expect(stackTotals(s, 'trend')).toEqual({ cards: 5, value: 0.61, unpriced: 1 });
+  });
+});
+
+describe('countNote', () => {
+  it('meldet eine Karte, die schon im Stapel lag, mit der Anzahl', () => {
+    expect(countNote('more', 2)).toBe('Bereits im Stapel – Anzahl auf 2 erhöht');
+    expect(countNote('repeat', 3)).toContain('(3×) – nicht noch einmal gezählt');
+  });
+
+  it('schweigt bei einer neuen Karte', () => {
+    expect(countNote('new', 1)).toBeNull();
   });
 });
 

@@ -6,7 +6,7 @@ import ScanResults from '../components/scanner/ScanResults';
 import ScanStack from '../components/scanner/ScanStack';
 import SortStack, { ScanNotice, SortVerdictBanner } from '../components/scanner/SortStack';
 import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
-import { stackKey, stackTotals, type NewStackEntry, type StackEntry } from '../utils/scanStack';
+import { countNote, stackKey, stackTotals, type CountKind, type NewStackEntry, type StackEntry } from '../utils/scanStack';
 import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
 import { useFeedback } from '../context/FeedbackContext';
 import { findScanCandidates, tcgdexSource } from '../services/cardScan';
@@ -158,13 +158,23 @@ const Scanner: React.FC = () => {
   const [unreadable, setUnreadable] = useState(false);
   // Zuletzt gezählte Karte: Verrutscht sie nur, zählt die Automatik sie nicht noch einmal.
   const lastCounted = useRef<string | null>(null);
+  // Was mit der letzten Karte geschah: neu, Anzahl erhöht oder nicht noch einmal gezählt.
+  const [count, setCount] = useState<{ key: string; name: string; kind: CountKind; quantity: number } | null>(null);
   const addCollect = stackApi.add;
   const addSort = sortApi.add;
   const addEntry = useCallback(
     (entry: NewStackEntry) => {
+      const key = stackKey(entry);
+      const before = activeStackRef.current.find((e) => e.key === key)?.quantity ?? 0;
+      const kind = before > 0 ? 'more' : 'new';
+      setCount({ key, name: entry.name, kind, quantity: before + 1 });
+      lastCounted.current = `${purposeRef.current}|${key}`;
+      setHint(
+        `„${entry.name}“: ${countNote(kind, before + 1) ?? `liegt im ${purposeRef.current === 'sort' ? 'Sichten-Stapel' : 'Stapel'}`}.`
+      );
       if (purposeRef.current === 'sort') {
         addSort(entry);
-        setLastSortKey(stackKey(entry));
+        setLastSortKey(key);
       } else {
         addCollect(entry);
       }
@@ -175,10 +185,12 @@ const Scanner: React.FC = () => {
   const activeStackRef = useRef(activeStack);
   activeStackRef.current = activeStack;
   const lastSorted = lastSortKey ? sortStack.find((e) => e.key === lastSortKey) : undefined;
+  const countedNote = count && activeStack.some((e) => e.key === count.key) ? countNote(count.kind, count.quantity) : null;
 
   const setPurpose = (next: Purpose) => {
     setPurposeState(next);
     setUnreadable(false);
+    setCount(null);
     setHint(null);
     try {
       localStorage.setItem(PURPOSE_KEY, next);
@@ -205,6 +217,9 @@ const Scanner: React.FC = () => {
   };
 
   const variantNow = (): CatalogVariant => (reverseRef.current ? 'reverse' : 'normal');
+  const countInStack = (c: RankedCandidate) =>
+    activeStack.find((e) => e.key === stackKey({ cardId: c.cardId, lang, variant: variantNow() }))?.quantity ?? 0;
+  const bestCount = results[0] ? countInStack(results[0]) : 0;
   const addToStack = useCallback(
     (c: RankedCandidate) =>
       addEntry({
@@ -274,6 +289,7 @@ const Scanner: React.FC = () => {
   /** `fromScan`: frisch gescannt – im Stapel-Modus kommt ein sicherer Treffer gleich in den Stapel. */
   const search = useCallback(async (next: ScanInfo, fromScan = false, auto = false) => {
     setUnreadable(false);
+    setCount(null);
     setInfo(next);
     setDraft(next);
     setPhase('searching');
@@ -288,13 +304,13 @@ const Scanner: React.FC = () => {
         const card = found.candidates[0];
         const key = stackKey({ cardId: card.cardId, lang: langRef.current, variant: variantNow() });
         const counted = `${purposeRef.current}|${key}`;
-        if (auto && lastCounted.current === counted && activeStackRef.current.some((e) => e.key === key)) {
+        const present = activeStackRef.current.find((e) => e.key === key);
+        if (auto && lastCounted.current === counted && present) {
           if (purposeRef.current === 'sort') setLastSortKey(key);
-          setHint(`Noch einmal „${card.name}“ – nicht doppelt gezählt. Ist es ein weiteres Exemplar, klicke auf „Jetzt scannen“.`);
+          setCount({ key, name: card.name, kind: 'repeat', quantity: present.quantity });
+          setHint(`„${card.name}“: ${countNote('repeat', present.quantity)}`);
         } else {
           addToStack(card);
-          lastCounted.current = counted;
-          setHint(`„${card.name}“ liegt im ${purposeRef.current === 'sort' ? 'Sichten-Stapel' : 'Stapel'}.`);
         }
       } else if (fromScan) {
         // Unsicher und nicht gezählt: Die große Anzeige darf nicht die vorige Karte zeigen.
@@ -595,7 +611,7 @@ const Scanner: React.FC = () => {
             )}
 
             <div className="min-w-0">
-              {(purpose === 'sort' || unreadable) && (
+              {(purpose === 'sort' || unreadable || countedNote) && (
                 <div className="mb-4 -mt-3">
                   {busy ? (
                     <ScanNotice tone="neutral" title="Wird gelesen …" text="Karte noch liegen lassen" />
@@ -608,15 +624,19 @@ const Scanner: React.FC = () => {
                           : 'Gerade in den Rahmen legen und kurz warten.'
                       }
                     />
-                  ) : lastSorted ? (
-                    <SortVerdictBanner entry={lastSorted} threshold={threshold} />
+                  ) : purpose === 'sort' && lastSorted ? (
+                    <SortVerdictBanner entry={lastSorted} threshold={threshold} note={countedNote} />
+                  ) : purpose === 'collect' && count && countedNote ? (
+                    <ScanNotice tone="neutral" title={count.name} text={countedNote} />
                   ) : (
                     phase === 'done' && (
                       <ScanNotice
                         title={results.length > 0 ? 'Bitte prüfen' : 'Nicht gefunden'}
                         text={
                           results.length > 0
-                            ? 'Noch nicht gezählt. Wähle unten die richtige Karte.'
+                            ? bestCount > 0
+                              ? `Noch nicht gezählt, liegt aber schon ${bestCount}× im Stapel. Weiteres Exemplar? Unten auf „${bestCount}× im Stapel“ klicken.`
+                              : 'Noch nicht gezählt. Wähle unten die richtige Karte.'
                             : 'Korrigiere unten die Angaben oder scanne noch einmal.'
                         }
                       />
@@ -680,7 +700,7 @@ const Scanner: React.FC = () => {
                       reverse={reverse}
                       onOpen={(c) => setSelected({ ...c, lang, variant: variantNow() })}
                       onAddToStack={stackMode || purpose === 'sort' ? addToStack : undefined}
-                      inStack={(c) => activeStack.some((e) => e.key === stackKey({ cardId: c.cardId, lang, variant: variantNow() }))}
+                      inStack={countInStack}
                     />
                   )}
 

@@ -28,8 +28,8 @@ interface ScanResultsProps {
   onOpen: (candidate: RankedCandidate) => void;
   /** Stapel-Modus (#171): Treffer in den Stapel legen. */
   onAddToStack?: (candidate: RankedCandidate) => void;
-  /** Ob die Karte (in der gewählten Fassung) schon im Stapel liegt. */
-  inStack?: (candidate: RankedCandidate) => boolean;
+  /** Wie oft die Karte (in der gewählten Fassung) schon im Stapel liegt. */
+  inStack?: (candidate: RankedCandidate) => number;
 }
 
 // Beim Scannen zählt das günstigste Angebot („ab“); ohne Angebot der Trend.
@@ -55,7 +55,8 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
   // Liegt neben der Kartenschaltfläche (Schaltflächen dürfen nicht verschachtelt sein).
   const stackButton = (c: RankedCandidate, position = 'bottom-2 right-2') => {
     if (!onAddToStack) return null;
-    const added = inStack?.(c) ?? false;
+    const count = inStack?.(c) ?? 0;
+    const added = count > 0;
     return (
       <button
         type="button"
@@ -67,8 +68,9 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
             : 'bg-pokemon-blue text-white hover:bg-blue-700'
         }`}
       >
-        {added ? <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" /> : <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />}
-        {added ? 'Im Stapel' : 'Zum Stapel'}
+        {added && <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+        {added ? `${count}× im Stapel` : 'Zum Stapel'}
+        <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     );
   };
