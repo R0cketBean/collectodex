@@ -681,7 +681,9 @@ const Scanner: React.FC = () => {
                       />
                       <span className="whitespace-nowrap font-medium">Reverse Holo</span>
                       <span className="text-xs text-gray-500 dark:text-gray-400">
-                        (erkennt der Scanner nicht – wird beim Übernehmen vorausgewählt)
+                        {purpose === 'sort'
+                          ? '(erkennt der Scanner nicht – gilt für die nächsten Karten)'
+                          : '(erkennt der Scanner nicht – wird beim Übernehmen vorausgewählt)'}
                       </span>
                     </label>
                   )}
@@ -698,6 +700,7 @@ const Scanner: React.FC = () => {
                       confident={confident}
                       lang={lang}
                       reverse={reverse}
+                      viewOnly={purpose === 'sort'}
                       onOpen={(c) => setSelected({ ...c, lang, variant: variantNow() })}
                       onAddToStack={stackMode || purpose === 'sort' ? addToStack : undefined}
                       inStack={countInStack}
@@ -802,6 +805,7 @@ const Scanner: React.FC = () => {
           lang={selected.lang}
           initialVariant={selected.variant}
           strictLanguage
+          readOnly={purpose === 'sort'}
           onAdded={(category, _id, name) => {
             notify(`„${name}“ in „${category.name}“ übernommen`);
             setSelected(null);

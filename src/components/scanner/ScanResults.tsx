@@ -25,6 +25,8 @@ interface ScanResultsProps {
   confident: boolean;
   lang: CatalogLang;
   reverse: boolean;
+  /** Sichten: Die Kartenansicht bietet kein Übernehmen an. */
+  viewOnly?: boolean;
   onOpen: (candidate: RankedCandidate) => void;
   /** Stapel-Modus (#171): Treffer in den Stapel legen. */
   onAddToStack?: (candidate: RankedCandidate) => void;
@@ -37,7 +39,7 @@ const lowOf = (price: PriceSummary, reverse: boolean) =>
   reverse && price.reverseTrend !== null ? (price.reverseLow ?? price.reverseTrend) : (price.low ?? price.trend);
 const priceOf = (price: PriceSummary | undefined, reverse: boolean) => (price ? lowOf(price, reverse) : undefined);
 
-const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, reverse, onOpen, onAddToStack, inStack }) => {
+const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, reverse, viewOnly = false, onOpen, onAddToStack, inStack }) => {
   const [prices, setPrices] = useState<Record<string, PriceSummary | null>>({});
 
   useEffect(() => {
@@ -133,7 +135,7 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
             </div>
             {chips(best)}
             <PriceBlock price={prices[best.cardId]} loaded={best.cardId in prices} reverse={reverse} />
-            <div className="mt-2 text-xs text-pokemon-blue dark:text-blue-300">Details und „In Sammlung übernehmen“ →</div>
+            <div className="mt-2 text-xs text-pokemon-blue dark:text-blue-300">{viewOnly ? 'Details und Bestand ansehen →' : 'Details und „In Sammlung übernehmen“ →'}</div>
           </div>
         </button>
         {stackButton(best, 'top-2 right-2')}

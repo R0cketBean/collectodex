@@ -104,6 +104,14 @@ describe('Preise und Summe', () => {
   });
 });
 
+describe('parseStack', () => {
+  it('stellt einen gespeicherten Stapel wieder her und verwirft Unbrauchbares', () => {
+    const saved = JSON.parse(JSON.stringify(addToStack([], card('sv01-1', { quantity: 2, price: price(1) }))));
+    expect(parseStack([...saved, null, { cardId: 'x' }, 'kaputt'])).toEqual(saved);
+    expect(parseStack('nichts')).toEqual([]);
+  });
+});
+
 describe('countNote', () => {
   it('meldet eine Karte, die schon im Stapel lag, mit der Anzahl', () => {
     expect(countNote('more', 2)).toBe('Bereits im Stapel – Anzahl auf 2 erhöht');
@@ -112,13 +120,5 @@ describe('countNote', () => {
 
   it('schweigt bei einer neuen Karte', () => {
     expect(countNote('new', 1)).toBeNull();
-  });
-});
-
-describe('parseStack', () => {
-  it('stellt einen gespeicherten Stapel wieder her und verwirft Unbrauchbares', () => {
-    const saved = JSON.parse(JSON.stringify(addToStack([], card('sv01-1', { quantity: 2, price: price(1) }))));
-    expect(parseStack([...saved, null, { cardId: 'x' }, 'kaputt'])).toEqual(saved);
-    expect(parseStack('nichts')).toEqual([]);
   });
 });
