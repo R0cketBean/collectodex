@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowPathIcon, CameraIcon, PhotoIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import CatalogCardDialog from '../components/catalog/CatalogCardDialog';
-import LiveCamera from '../components/scanner/LiveCamera';
+import LiveCamera, { type CameraShot } from '../components/scanner/LiveCamera';
 import ScanResults from '../components/scanner/ScanResults';
 import ScanStack from '../components/scanner/ScanStack';
-import SortStack, { SortVerdictBanner } from '../components/scanner/SortStack';
+import SortStack, { ScanNotice, SortVerdictBanner } from '../components/scanner/SortStack';
 import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
 import { stackKey, stackTotals, type NewStackEntry, type StackEntry } from '../utils/scanStack';
 import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
@@ -154,6 +154,10 @@ const Scanner: React.FC = () => {
   purposeRef.current = purpose;
   const [threshold, setThresholdState] = useState(readThreshold);
   const [lastSortKey, setLastSortKey] = useState<string | null>(null);
+  // Kamera: Die neue Karte war nicht lesbar – das angezeigte Ergebnis gehört noch zur vorigen.
+  const [unreadable, setUnreadable] = useState(false);
+  // Zuletzt gezählte Karte: Verrutscht sie nur, zählt die Automatik sie nicht noch einmal.
+  const lastCounted = useRef<string | null>(null);
   const addCollect = stackApi.add;
   const addSort = sortApi.add;
   const addEntry = useCallback(
@@ -168,10 +172,13 @@ const Scanner: React.FC = () => {
     [addCollect, addSort]
   );
   const activeStack = purpose === 'sort' ? sortStack : stack;
+  const activeStackRef = useRef(activeStack);
+  activeStackRef.current = activeStack;
   const lastSorted = lastSortKey ? sortStack.find((e) => e.key === lastSortKey) : undefined;
 
   const setPurpose = (next: Purpose) => {
     setPurposeState(next);
+    setUnreadable(false);
     setHint(null);
     try {
       localStorage.setItem(PURPOSE_KEY, next);
@@ -225,6 +232,7 @@ const Scanner: React.FC = () => {
 
   const setMode = (next: Mode) => {
     setModeState(next);
+    setUnreadable(false);
     setHint(null);
     try {
       localStorage.setItem(MODE_KEY, next);
@@ -264,7 +272,8 @@ const Scanner: React.FC = () => {
       : 'Katalog wird durchsucht …';
 
   /** `fromScan`: frisch gescannt – im Stapel-Modus kommt ein sicherer Treffer gleich in den Stapel. */
-  const search = useCallback(async (next: ScanInfo, fromScan = false) => {
+  const search = useCallback(async (next: ScanInfo, fromScan = false, auto = false) => {
+    setUnreadable(false);
     setInfo(next);
     setDraft(next);
     setPhase('searching');
@@ -276,14 +285,24 @@ const Scanner: React.FC = () => {
       setResults(found.candidates);
       // Im Sichten-Modus landet jeder sichere Treffer im Sichten-Stapel.
       if (fromScan && (purposeRef.current === 'sort' || stackModeRef.current) && isConfident(found.candidates)) {
-        addToStack(found.candidates[0]);
-        setHint(
-          purposeRef.current === 'sort'
-            ? `„${found.candidates[0].name}“ liegt im Sichten-Stapel.`
-            : `„${found.candidates[0].name}“ liegt im Stapel.`
-        );
+        const card = found.candidates[0];
+        const key = stackKey({ cardId: card.cardId, lang: langRef.current, variant: variantNow() });
+        const counted = `${purposeRef.current}|${key}`;
+        if (auto && lastCounted.current === counted && activeStackRef.current.some((e) => e.key === key)) {
+          if (purposeRef.current === 'sort') setLastSortKey(key);
+          setHint(`Noch einmal „${card.name}“ – nicht doppelt gezählt. Ist es ein weiteres Exemplar, klicke auf „Jetzt scannen“.`);
+        } else {
+          addToStack(card);
+          lastCounted.current = counted;
+          setHint(`„${card.name}“ liegt im ${purposeRef.current === 'sort' ? 'Sichten-Stapel' : 'Stapel'}.`);
+        }
+      } else if (fromScan) {
+        // Unsicher und nicht gezählt: Die große Anzeige darf nicht die vorige Karte zeigen.
+        lastCounted.current = null;
+        setLastSortKey(null);
       }
       setPhase('done');
+      return isConfident(found.candidates);
     } catch {
       setError('Der Kartenkatalog ist gerade nicht erreichbar.');
       setPhase('error');
@@ -291,7 +310,8 @@ const Scanner: React.FC = () => {
   }, [addToStack]);
 
   const scanDataUrl = useCallback(
-    async (dataUrl: string, fromCamera: boolean, onTurn?: (turns: number) => void) => {
+    async (dataUrl: string, shot?: CameraShot) => {
+      const fromCamera = Boolean(shot);
       const recognize = window.electronAPI?.recognizeCard;
       if (!recognize) return;
       setError(null);
@@ -310,7 +330,7 @@ const Scanner: React.FC = () => {
         const result = await recognize(dataUrl, langRef.current);
         const parsed = parseScan(result.lines);
         // Karte liegt quer oder kopfüber: Kamerabild für die nächsten Karten aufrichten.
-        if (result.turn && parsed.number) onTurn?.(result.turn);
+        if (result.turn && parsed.number) shot?.turned(result.turn);
         const pictured = result.cardDetected && Boolean(result.preview);
         // Ohne Nummer und Namen hilft noch die Set-Größe – zusammen mit dem Bild.
         const readable = Boolean(parsed.number || parsed.name || (pictured && parsed.total));
@@ -319,10 +339,12 @@ const Scanner: React.FC = () => {
         // Kamera: Aufnahme ohne lesbare Karte (Hand im Bild, leerer Tisch)
         // still übergehen und das letzte Ergebnis stehen lassen.
         if (fromCamera && !readable) {
-          setHint('Keine Karte erkannt – lege sie gerade in den Rahmen und halte still.');
+          setUnreadable(true);
+          shot?.unreadable();
           setPhase(settledPhase.current);
           return;
         }
+        setUnreadable(false);
         setOcr(result);
         setPreview(result.preview ?? (dataUrl.startsWith('data:image/heic') ? null : dataUrl));
         scanImage.current = pictured ? (result.preview ?? null) : null;
@@ -334,7 +356,9 @@ const Scanner: React.FC = () => {
           setPhase('error');
           return;
         }
-        await search(parsed, true);
+        const sure = await search(parsed, true, shot?.auto);
+        // Nur ein Name ohne Nummer: meist noch unscharf, also noch einmal versuchen.
+        if (sure === false && !parsed.number) shot?.unreadable();
       } catch (e) {
         setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e));
         setPhase('error');
@@ -346,7 +370,7 @@ const Scanner: React.FC = () => {
   const scanFile = useCallback(
     async (file: File) => {
       try {
-        await scanDataUrl(withImageType(await readAsDataUrl(file), file.name), false);
+        await scanDataUrl(withImageType(await readAsDataUrl(file), file.name));
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         setPhase('error');
@@ -355,7 +379,7 @@ const Scanner: React.FC = () => {
     [scanDataUrl]
   );
   const scanCapture = useCallback(
-    (dataUrl: string, onTurn: (turns: number) => void) => void scanDataUrl(dataUrl, true, onTurn),
+    (dataUrl: string, shot: CameraShot) => void scanDataUrl(dataUrl, shot),
     [scanDataUrl]
   );
 
@@ -571,9 +595,33 @@ const Scanner: React.FC = () => {
             )}
 
             <div className="min-w-0">
-              {purpose === 'sort' && (
+              {(purpose === 'sort' || unreadable) && (
                 <div className="mb-4 -mt-3">
-                  <SortVerdictBanner entry={lastSorted} threshold={threshold} />
+                  {busy ? (
+                    <ScanNotice tone="neutral" title="Wird gelesen …" text="Karte noch liegen lassen" />
+                  ) : unreadable ? (
+                    <ScanNotice
+                      title="Nicht lesbar"
+                      text={
+                        results.length > 0
+                          ? 'Gerade halten und kurz warten. Unten steht noch die vorige Karte.'
+                          : 'Gerade in den Rahmen legen und kurz warten.'
+                      }
+                    />
+                  ) : lastSorted ? (
+                    <SortVerdictBanner entry={lastSorted} threshold={threshold} />
+                  ) : (
+                    phase === 'done' && (
+                      <ScanNotice
+                        title={results.length > 0 ? 'Bitte prüfen' : 'Nicht gefunden'}
+                        text={
+                          results.length > 0
+                            ? 'Noch nicht gezählt. Wähle unten die richtige Karte.'
+                            : 'Korrigiere unten die Angaben oder scanne noch einmal.'
+                        }
+                      />
+                    )
+                  )}
                 </div>
               )}
               {phase === 'idle' && (
@@ -591,7 +639,7 @@ const Scanner: React.FC = () => {
               )}
 
               {(phase === 'done' || phase === 'error') && (
-                <>
+                <div className={unreadable ? 'opacity-50' : undefined}>
                   {describeInfo(info).length > 0 && (
                     <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
                       <span className="text-gray-500 dark:text-gray-400">Gelesen:</span>
@@ -690,7 +738,7 @@ const Scanner: React.FC = () => {
                       Erneut suchen
                     </button>
                   </form>
-                </>
+                </div>
               )}
             </div>
           </div>

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createAutoCapture, frameContrast, frameDifference, toGray } from './autoCapture';
+import { blockDifference, createAutoCapture as create, frameContrast, frameDifference, toGray } from './autoCapture';
 
 const SIZE = 64 * 48;
+const createAutoCapture = () => create({ width: 64 });
 const flat = (value: number) => new Uint8Array(SIZE).fill(value);
 // „Karte“: helles Rechteck auf dunklem Grund, verschiebbar.
 const card = (offset = 0, bright = 220) => {
@@ -39,6 +40,55 @@ describe('remap', () => {
     };
     expect(run(true)).toEqual([1, 0]);
     expect(run(false)).toEqual([1, 1]);
+  });
+});
+
+// Schale wie auf Andys Tisch: Die Karte füllt nur einen kleinen Teil des Bilds.
+const tray = (motif: number, shift = 0) => {
+  const f = new Uint8Array(SIZE);
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) f[y * 64 + x] = 90 + (x > 48 ? 60 : 0) + (y < 10 ? 40 : 0);
+  for (let y = 16; y < 36; y++)
+    for (let x = 22 + shift; x < 36 + shift; x++) f[y * 64 + x] = y < 26 ? 40 + ((x * 7 + y * motif * 13) % 60) : 90 + motif * 4;
+  return f;
+};
+const repeat = (f: Uint8Array, n: number) => Array.from({ length: n }, () => f);
+
+describe('kleine Karte in der Schale', () => {
+  it('erkennt den Wechsel am stärksten Bildbereich, obwohl sich das ganze Bild kaum ändert', () => {
+    expect(frameDifference(tray(1), tray(5))).toBeLessThan(12);
+    expect(blockDifference(tray(1), tray(5), 64)).toBeGreaterThanOrEqual(16);
+    const auto = createAutoCapture();
+    const shots = (frames: Uint8Array[]) => frames.map((f) => auto.feed(f)).filter(Boolean).length;
+    expect(shots(repeat(tray(1), 10))).toBe(1);
+    expect(shots(repeat(tray(5), 10))).toBe(1);
+  });
+
+  it('löst bei etwas anderem Licht nicht noch einmal aus', () => {
+    const auto = createAutoCapture();
+    const shots = (frames: Uint8Array[]) => frames.map((f) => auto.feed(f)).filter(Boolean).length;
+    expect(shots(repeat(tray(1), 8))).toBe(1);
+    expect(shots(repeat(tray(1).map((v) => v + 10), 8))).toBe(0);
+  });
+
+  it('versucht es nach einer unlesbaren Aufnahme höchstens zweimal erneut', () => {
+    const auto = createAutoCapture();
+    let shots = 0;
+    for (let i = 0; i < 80; i++) {
+      if (auto.feed(tray(1))) {
+        shots++;
+        auto.retry();
+      }
+    }
+    expect(shots).toBe(3);
+    // Neue Karte: wieder von vorn.
+    expect(repeat(tray(5), 10).map((f) => auto.feed(f)).filter(Boolean)).toHaveLength(1);
+  });
+
+  it('löst nach einer Aufnahme von Hand nicht noch einmal für dieselbe Karte aus', () => {
+    const auto = createAutoCapture();
+    auto.feed(tray(1));
+    auto.captured();
+    expect(repeat(tray(1), 10).some((f) => auto.feed(f))).toBe(false);
   });
 });
 

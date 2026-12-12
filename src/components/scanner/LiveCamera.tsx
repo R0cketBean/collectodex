@@ -12,8 +12,17 @@ import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyl
 interface LiveCameraProps {
   /** Während eine Aufnahme ausgewertet wird, nicht erneut auslösen. */
   paused: boolean;
-  /** `onTurn` aufrufen, wenn die gelesene Karte erst nach so vielen Vierteldrehungen aufrecht steht. */
-  onCapture: (dataUrl: string, onTurn: (turns: number) => void) => void;
+  onCapture: (dataUrl: string, shot: CameraShot) => void;
+}
+
+/** Woher die Aufnahme stammt, und Rückmeldungen nach dem Lesen. */
+export interface CameraShot {
+  /** Von selbst ausgelöst, nicht über „Jetzt scannen“. */
+  auto: boolean;
+  /** Die gelesene Karte steht erst nach so vielen Vierteldrehungen aufrecht. */
+  turned: (turns: number) => void;
+  /** Nichts lesbar – die Automatik versucht es noch einmal. */
+  unreadable: () => void;
 }
 
 const DEVICE_KEY = 'collectodex_scanner_camera';
@@ -65,7 +74,7 @@ const cameraError = (e: unknown) => {
 const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
   const video = useRef<HTMLVideoElement>(null);
   const sampleCanvas = useRef<HTMLCanvasElement | null>(null);
-  const autoCapture = useRef(createAutoCapture());
+  const autoCapture = useRef(createAutoCapture({ width: SAMPLE }));
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   // Gewünschte Kamera (Wechsel startet neu) und die tatsächlich laufende.
   const [deviceId, setDeviceId] = useState<string | null>(readStoredDevice);
@@ -176,7 +185,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
     return () => navigator.mediaDevices.removeEventListener('devicechange', onChange);
   }, [refreshDevices]);
 
-  const capture = useCallback(() => {
+  const capture = useCallback((auto: boolean) => {
     const v = video.current;
     if (!v || !v.videoWidth) return;
     const canvas = document.createElement('canvas');
@@ -187,9 +196,14 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate((rotation * Math.PI) / 180);
     ctx.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
-    onCapture(canvas.toDataURL('image/jpeg', 0.92), (turns) => {
-      // Nur, wenn sich seit der Aufnahme nichts gedreht hat – sonst gilt die Lage nicht mehr.
-      if (stabilize && rotationRef.current === rotation) turnBy(turns);
+    if (!auto) autoCapture.current.captured();
+    onCapture(canvas.toDataURL('image/jpeg', 0.92), {
+      auto,
+      turned: (turns) => {
+        // Nur, wenn sich seit der Aufnahme nichts gedreht hat – sonst gilt die Lage nicht mehr.
+        if (stabilize && rotationRef.current === rotation) turnBy(turns);
+      },
+      unreadable: () => autoCapture.current.retry(),
     });
   }, [onCapture, rotation, stabilize, turnBy]);
 
@@ -218,7 +232,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
           setRotation((next * 90) as Rotation);
         }
       }
-      if (watchStill && autoCapture.current.feed(rotateSquare(raw, SAMPLE, turns))) capture();
+      if (watchStill && autoCapture.current.feed(rotateSquare(raw, SAMPLE, turns))) capture(true);
     }, SAMPLE_MS);
     return () => window.clearInterval(timer);
   }, [ready, auto, paused, stabilize, capture, setRotation]);
@@ -294,7 +308,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button type="button" onClick={capture} disabled={!ready || paused} className={`flex-1 ${primaryButtonClass}`}>
+        <button type="button" onClick={() => capture(false)} disabled={!ready || paused} className={`flex-1 ${primaryButtonClass}`}>
           <CameraIcon className="h-4 w-4" aria-hidden="true" /> Jetzt scannen
         </button>
         <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
