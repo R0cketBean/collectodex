@@ -291,7 +291,7 @@ const Scanner: React.FC = () => {
   }, [addToStack]);
 
   const scanDataUrl = useCallback(
-    async (dataUrl: string, fromCamera: boolean) => {
+    async (dataUrl: string, fromCamera: boolean, onTurn?: (turns: number) => void) => {
       const recognize = window.electronAPI?.recognizeCard;
       if (!recognize) return;
       setError(null);
@@ -309,6 +309,8 @@ const Scanner: React.FC = () => {
       try {
         const result = await recognize(dataUrl, langRef.current);
         const parsed = parseScan(result.lines);
+        // Karte liegt quer oder kopfüber: Kamerabild für die nächsten Karten aufrichten.
+        if (result.turn && parsed.number) onTurn?.(result.turn);
         const pictured = result.cardDetected && Boolean(result.preview);
         // Ohne Nummer und Namen hilft noch die Set-Größe – zusammen mit dem Bild.
         const readable = Boolean(parsed.number || parsed.name || (pictured && parsed.total));
@@ -352,7 +354,10 @@ const Scanner: React.FC = () => {
     },
     [scanDataUrl]
   );
-  const scanCapture = useCallback((dataUrl: string) => void scanDataUrl(dataUrl, true), [scanDataUrl]);
+  const scanCapture = useCallback(
+    (dataUrl: string, onTurn: (turns: number) => void) => void scanDataUrl(dataUrl, true, onTurn),
+    [scanDataUrl]
+  );
 
   const onFiles = (files: FileList | null) => {
     const file = files?.[0];

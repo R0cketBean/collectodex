@@ -56,6 +56,8 @@ export interface AutoCapture {
   feed: (frame: GrayFrame) => boolean;
   /** Vergessen, was zuletzt aufgenommen wurde (z. B. nach Kamerawechsel). */
   reset: () => void;
+  /** Das Bild wird ab jetzt anders gedreht: Gemerktes mitdrehen, damit dieselbe Karte nicht als neue zählt. */
+  remap: (transform: (frame: GrayFrame) => GrayFrame) => void;
 }
 
 export const createAutoCapture = ({
@@ -78,6 +80,10 @@ export const createAutoCapture = ({
       lastCaptured = frame;
       still = 0;
       return true;
+    },
+    remap(transform) {
+      previous = previous && transform(previous);
+      lastCaptured = lastCaptured && transform(lastCaptured);
     },
     reset() {
       previous = null;

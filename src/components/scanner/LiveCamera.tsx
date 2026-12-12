@@ -12,7 +12,8 @@ import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyl
 interface LiveCameraProps {
   /** Während eine Aufnahme ausgewertet wird, nicht erneut auslösen. */
   paused: boolean;
-  onCapture: (dataUrl: string) => void;
+  /** `onTurn` aufrufen, wenn die gelesene Karte erst nach so vielen Vierteldrehungen aufrecht steht. */
+  onCapture: (dataUrl: string, onTurn: (turns: number) => void) => void;
 }
 
 const DEVICE_KEY = 'collectodex_scanner_camera';
@@ -92,6 +93,15 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
       // Nur eine Bequemlichkeit.
     }
   }, []);
+  /** Anzeige und Aufnahme weiterdrehen; dieselbe Karte löst danach nicht noch einmal aus. */
+  const turnBy = useCallback(
+    (turns: number) => {
+      setRotation(((rotationRef.current + turns * 90) % 360) as Rotation);
+      autoCapture.current.remap((frame) => rotateSquare(frame, SAMPLE, turns));
+      tracker.current.reset();
+    },
+    [setRotation]
+  );
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -177,14 +187,11 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate((rotation * Math.PI) / 180);
     ctx.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
-    onCapture(canvas.toDataURL('image/jpeg', 0.92));
-  }, [onCapture, rotation]);
-
-  const rotate = () => {
-    setRotation(((rotation + 90) % 360) as Rotation);
-    autoCapture.current.reset();
-    tracker.current.reset();
-  };
+    onCapture(canvas.toDataURL('image/jpeg', 0.92), (turns) => {
+      // Nur, wenn sich seit der Aufnahme nichts gedreht hat – sonst gilt die Lage nicht mehr.
+      if (stabilize && rotationRef.current === rotation) turnBy(turns);
+    });
+  }, [onCapture, rotation, stabilize, turnBy]);
 
   // Takt: kleine Probe des Kamerabilds, so gedreht wie die Anzeige.
   // 1. Drehung ausgleichen: Hat das iPhone sein Bild gedreht, zurückdrehen.
@@ -237,7 +244,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
         {ready && (
           <button
             type="button"
-            onClick={rotate}
+            onClick={() => turnBy(1)}
             title="Bild drehen"
             aria-label={`Bild drehen (jetzt ${rotation}°)`}
             className="absolute right-2 top-2 rounded-full bg-black/50 p-2 text-white hover:bg-black/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -296,7 +303,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
         </label>
         <label
           className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
-          title="Dreht das iPhone sein Bild beim Neigen, wird es automatisch zurückgedreht"
+          title="Richtet das Bild auf, wenn das iPhone es dreht oder die Karte quer liegt"
         >
           <input
             type="checkbox"

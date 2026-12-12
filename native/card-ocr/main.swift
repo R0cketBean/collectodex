@@ -11,7 +11,9 @@
 // Aufruf: card-ocr <bildpfad> [<vorschau.jpg>]
 // Mit zweitem Pfad wird die (entzerrte) Karte dort als kleines JPEG abgelegt.
 // Dauerbetrieb: card-ocr --serve (Aufträge zeilenweise als JSON, siehe serve()).
-// Ausgabe: {"width","height","cardDetected","lines":[{"text","confidence","pass","x","y","w","h"}]}
+// Ausgabe: {"width","height","cardDetected","turn"?,"lines":[{"text","confidence","pass","x","y","w","h"}]}
+// „turn“: Vierteldrehungen im Uhrzeigersinn, mit denen das Bild aufrecht steht;
+// fehlt, wenn die Fußzeile nicht lesbar und oben/unten damit unklar war.
 // Koordinaten normiert auf 0…1 der (entzerrten) Karte, Ursprung oben links.
 
 import CoreGraphics
@@ -27,8 +29,9 @@ func fail(_ msg: String, _ code: Int32) -> Never {
 
 let ciContext = CIContext(options: nil)
 
-/// Sucht die Karte im Foto und liefert sie entzerrt, aufrecht (Hochformat).
-func detectCard(_ image: CGImage) -> CGImage? {
+/// Sucht die Karte im Foto und liefert sie entzerrt im Hochformat, dazu die
+/// Vierteldrehungen, die dafür nötig waren.
+func detectCard(_ image: CGImage) -> (image: CGImage, turns: Int)? {
   let request = VNDetectRectanglesRequest()
   // Karten sind 63 × 88 mm (≈ 0,716); etwas Spielraum für Schräglage.
   request.minimumAspectRatio = 0.6
@@ -50,12 +53,14 @@ func detectCard(_ image: CGImage) -> CGImage? {
   filter.setValue(point(rect.bottomLeft), forKey: "inputBottomLeft")
   filter.setValue(point(rect.bottomRight), forKey: "inputBottomRight")
   guard var output = filter.outputImage else { return nil }
+  var turns = 0
   // Querformat: Karte lag seitlich – ins Hochformat bringen. Ob sie dann auf
-  // dem Kopf steht, klärt isUpsideDown().
+  // dem Kopf steht, klärt footerHeight().
   if output.extent.width > output.extent.height {
     output = output.oriented(.right)
+    turns = 1
   }
-  return ciContext.createCGImage(output, from: output.extent)
+  return ciContext.createCGImage(output, from: output.extent).map { ($0, turns) }
 }
 
 func rotated(_ image: CGImage, _ orientation: CGImagePropertyOrientation) -> CGImage? {
@@ -108,17 +113,17 @@ func lines(_ obs: [VNRecognizedTextObservation], pass: String, frame: CGRect) ->
 /// Fußzeile der Karte: Nummer („150/132“), Illustrator, Copyright.
 let footer = try! NSRegularExpression(pattern: "\\d{1,3}\\s*/\\s*\\d{2,3}|illus|©|pok[eé]mon/", options: [.caseInsensitive])
 
-/// Steht die Karte auf dem Kopf? Apples Texterkennung liest auch gedrehten
+/// Höhe der Fußzeile im Bild (0 = unten, 1 = oben); nil, wenn keine lesbar ist.
+/// Über 0,5 steht die Karte auf dem Kopf: Apples Texterkennung liest auch gedrehten
 /// Text, liefert die Lage aber im Bild: Liegt die Fußzeile oben, ist es verkehrt.
-func isUpsideDown(_ obs: [VNRecognizedTextObservation]) -> Bool {
+func footerHeight(_ obs: [VNRecognizedTextObservation]) -> CGFloat? {
   let ys: [CGFloat] = obs.compactMap { o in
     guard let text = o.topCandidates(1).first?.string,
       footer.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     else { return nil }
     return o.boundingBox.midY  // Vision: Ursprung unten links
   }
-  guard !ys.isEmpty else { return false }
-  return ys.reduce(0, +) / CGFloat(ys.count) > 0.5
+  return ys.isEmpty ? nil : ys.reduce(0, +) / CGFloat(ys.count)
 }
 
 /// Läuft der Text senkrecht? (Karte nicht gefunden, Bild um 90° gedreht.)
@@ -161,7 +166,9 @@ func scan(_ path: String, preview: String?) throws -> [String: Any] {
   }
 
   let detected = detectCard(photo)
-  var card = detected ?? photo
+  var card = detected?.image ?? photo
+  var turns = detected?.turns ?? 0
+  var uprightKnown = false
 
   var out: [[String: Any]] = []
   do {
@@ -172,11 +179,16 @@ func scan(_ path: String, preview: String?) throws -> [String: Any] {
       let turned = rotated(card, .right)
     {
       card = turned
+      turns += 1
       full = try recognize(card)
     }
-    if isUpsideDown(full), let turned = rotated(card, .down) {
-      card = turned
-      full = try recognize(card)
+    if let height = footerHeight(full) {
+      uprightKnown = true
+      if height > 0.5, let turned = rotated(card, .down) {
+        card = turned
+        turns += 2
+        full = try recognize(card)
+      }
     }
     out += lines(full, pass: "full", frame: CGRect(x: 0, y: 0, width: 1, height: 1))
     let W = CGFloat(card.width), H = CGFloat(card.height)
@@ -194,7 +206,11 @@ func scan(_ path: String, preview: String?) throws -> [String: Any] {
   } catch { throw ScanError(description: "Texterkennung fehlgeschlagen: \(error)", code: 4) }
 
   if let preview { writePreview(card, to: preview) }
-  return ["width": card.width, "height": card.height, "cardDetected": detected != nil, "lines": out]
+  var result: [String: Any] = [
+    "width": card.width, "height": card.height, "cardDetected": detected != nil, "lines": out,
+  ]
+  if uprightKnown { result["turn"] = turns % 4 }
+  return result
 }
 
 func json(_ value: [String: Any]) -> Data {

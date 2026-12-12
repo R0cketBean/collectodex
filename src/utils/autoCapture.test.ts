@@ -27,6 +27,21 @@ describe('Hilfsfunktionen', () => {
   });
 });
 
+describe('remap', () => {
+  it('löst nach dem Drehen des Bilds nicht noch einmal für dieselbe Karte aus', () => {
+    const mirror = (f: Uint8Array) => f.map((_, i) => f[f.length - 1 - i]);
+    const shot = card(15);
+    const run = (remap: boolean) => {
+      const auto = createAutoCapture();
+      const first = Array.from({ length: 6 }, () => auto.feed(shot)).filter(Boolean).length;
+      if (remap) auto.remap(mirror);
+      return [first, Array.from({ length: 8 }, () => auto.feed(mirror(shot))).filter(Boolean).length];
+    };
+    expect(run(true)).toEqual([1, 0]);
+    expect(run(false)).toEqual([1, 1]);
+  });
+});
+
 describe('createAutoCapture', () => {
   it('löst aus, sobald die Karte einige Bilder lang ruhig liegt', () => {
     const results = feedAll([card(0), card(4), card(8), card(8), card(8), card(8), card(8)]);

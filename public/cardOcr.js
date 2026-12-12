@@ -56,6 +56,7 @@ const parseOutput = (output) => {
     width: num(raw.width),
     height: num(raw.height),
     cardDetected: raw.cardDetected === true,
+    ...([0, 1, 2, 3].includes(raw.turn) ? { turn: raw.turn } : {}),
     lines: lines
       .filter((l) => l && typeof l.text === 'string')
       .map((l) => ({
