@@ -36,6 +36,8 @@ interface CatalogCardDialogProps {
   initialVariant?: CatalogVariant;
   /** Sprache der Karte sicher bekannt (Scanner): Cardmarket-Links immer danach filtern. */
   strictLanguage?: boolean;
+  /** Nur ansehen: Bestand anzeigen, aber nichts abhaken oder übernehmen (Sichten). */
+  readOnly?: boolean;
   /** Nach dem Übernehmen; ohne Angabe geht es zum neuen Eintrag. */
   onAdded?: (category: Category, itemId: string, name: string) => void;
   onClose: () => void;
@@ -51,6 +53,7 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
   photo,
   initialVariant,
   strictLanguage = false,
+  readOnly = false,
   onAdded,
   onClose,
 }) => {
@@ -119,6 +122,7 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
       categories={categories}
       initialVariant={initialVariant}
       cardmarketUrl={cardmarketUrl}
+      readOnly={readOnly}
       onToggle={(variant) => toggleCatalogOwned(setKey, card.id, variant)}
       onAdd={add}
       onUnlink={(itemId) => setItemCatalogRefs({ [itemId]: null })}

@@ -25,11 +25,13 @@ interface ScanResultsProps {
   confident: boolean;
   lang: CatalogLang;
   reverse: boolean;
+  /** Sichten: Die Kartenansicht bietet kein Übernehmen an. */
+  viewOnly?: boolean;
   onOpen: (candidate: RankedCandidate) => void;
   /** Stapel-Modus (#171): Treffer in den Stapel legen. */
   onAddToStack?: (candidate: RankedCandidate) => void;
-  /** Ob die Karte (in der gewählten Fassung) schon im Stapel liegt. */
-  inStack?: (candidate: RankedCandidate) => boolean;
+  /** Wie oft die Karte (in der gewählten Fassung) schon im Stapel liegt. */
+  inStack?: (candidate: RankedCandidate) => number;
 }
 
 // Beim Scannen zählt das günstigste Angebot („ab“); ohne Angebot der Trend.
@@ -37,7 +39,7 @@ const lowOf = (price: PriceSummary, reverse: boolean) =>
   reverse && price.reverseTrend !== null ? (price.reverseLow ?? price.reverseTrend) : (price.low ?? price.trend);
 const priceOf = (price: PriceSummary | undefined, reverse: boolean) => (price ? lowOf(price, reverse) : undefined);
 
-const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, reverse, onOpen, onAddToStack, inStack }) => {
+const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, reverse, viewOnly = false, onOpen, onAddToStack, inStack }) => {
   const [prices, setPrices] = useState<Record<string, PriceSummary | null>>({});
 
   useEffect(() => {
@@ -55,7 +57,8 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
   // Liegt neben der Kartenschaltfläche (Schaltflächen dürfen nicht verschachtelt sein).
   const stackButton = (c: RankedCandidate, position = 'bottom-2 right-2') => {
     if (!onAddToStack) return null;
-    const added = inStack?.(c) ?? false;
+    const count = inStack?.(c) ?? 0;
+    const added = count > 0;
     return (
       <button
         type="button"
@@ -67,8 +70,9 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
             : 'bg-pokemon-blue text-white hover:bg-blue-700'
         }`}
       >
-        {added ? <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" /> : <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />}
-        {added ? 'Im Stapel' : 'Zum Stapel'}
+        {added && <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+        {added ? `${count}× im Stapel` : 'Zum Stapel'}
+        <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     );
   };
@@ -131,7 +135,7 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
             </div>
             {chips(best)}
             <PriceBlock price={prices[best.cardId]} loaded={best.cardId in prices} reverse={reverse} />
-            <div className="mt-2 text-xs text-pokemon-blue dark:text-blue-300">Details und „In Sammlung übernehmen“ →</div>
+            <div className="mt-2 text-xs text-pokemon-blue dark:text-blue-300">{viewOnly ? 'Details ansehen →' : 'Details und „In Sammlung übernehmen“ →'}</div>
           </div>
         </button>
         {stackButton(best, 'top-2 right-2')}

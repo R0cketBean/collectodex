@@ -7,7 +7,7 @@
 // Quadratisch, weil das Kamerabild beim Drehen Breite und Höhe tauscht; auf
 // ein Quadrat skaliert entspricht das genau einer Drehung des Quadrats.
 
-import { frameDifference, type GrayFrame } from './autoCapture';
+import { frameContrast, frameDifference, type GrayFrame } from './autoCapture';
 
 export type QuarterTurns = 0 | 1 | 2 | 3;
 
@@ -27,36 +27,68 @@ export const rotateSquare = (frame: GrayFrame, size: number, turns: number): Gra
   return out;
 };
 
-export interface RotationCheck {
-  /** Ab dieser Abweichung zum vorigen Bild wird überhaupt geprüft. */
-  jumpThreshold?: number;
-  /** Gedreht muss die Abweichung höchstens so groß sein … */
-  matchThreshold?: number;
-  /** … und deutlich kleiner als ungedreht (Anteil). */
-  ratio?: number;
+/** Mittlere Abweichung ohne Helligkeitsunterschied: Beim Umschalten belichtet das iPhone oft neu. */
+const shapeDifference = (a: GrayFrame, b: GrayFrame) => {
+  if (a.length !== b.length || a.length === 0) return 255;
+  let offset = 0;
+  for (let i = 0; i < a.length; i++) offset += a[i] - b[i];
+  offset /= a.length;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i] - offset);
+  return sum / a.length;
+};
+
+export interface RotationTracker {
+  /**
+   * Nächstes ungedrehtes Bild und ob es hochkant geliefert wurde. Liefert die
+   * Vierteldrehungen, mit denen das Bild in der bisherigen Lage bleibt.
+   */
+  feed: (raw: GrayFrame, portrait: boolean, turns: number) => QuarterTurns;
+  /** Bisherige Lage vergessen (von Hand gedreht, Kamera gewechselt). */
+  reset: () => void;
 }
 
 /**
- * Um wie viele Vierteldrehungen (im Uhrzeigersinn) muss `current` gedreht
- * werden, damit es wieder zu `previous` passt? 0, wenn es keine Drehung war
- * (ruhig, bewegt oder eine andere Karte).
+ * Verfolgt die Lage über mehrere Bilder. Verglichen wird mit dem letzten
+ * RUHIGEN Bild statt mit dem direkt vorigen – zwischen zwei Lagen liefert das
+ * iPhone oft schwarze oder verwischte Bilder, und die würden sonst zum neuen
+ * Maßstab. Entschieden wird erst, wenn das Bild wieder ruhig ist.
+ *
+ * Tauscht die Kamera Breite und Höhe, hat sie sicher um 90° gedreht: Dann wird
+ * immer korrigiert, auch wenn sich die Karte dabei verschoben hat.
  */
-export const detectRotation = (
-  previous: GrayFrame,
-  current: GrayFrame,
-  size: number,
-  { jumpThreshold = 18, matchThreshold = 12, ratio = 0.5 }: RotationCheck = {}
-): QuarterTurns => {
-  const unrotated = frameDifference(current, previous);
-  if (unrotated < jumpThreshold) return 0;
-  let best: QuarterTurns = 0;
-  let bestDiff = unrotated;
-  for (const t of [1, 2, 3] as const) {
-    const d = frameDifference(rotateSquare(current, size, t), previous);
-    if (d < bestDiff) {
-      best = t;
-      bestDiff = d;
-    }
-  }
-  return best !== 0 && bestDiff <= matchThreshold && bestDiff <= unrotated * ratio ? best : 0;
+export const createRotationTracker = (size: number, stillThreshold = 4): RotationTracker => {
+  let anchor: { sample: GrayFrame; portrait: boolean } | null = null;
+  let previous: { raw: GrayFrame; portrait: boolean } | null = null;
+
+  return {
+    feed(raw, portrait, turns) {
+      const current = (((turns % 4) + 4) % 4) as QuarterTurns;
+      const still =
+        previous !== null && previous.portrait === portrait && frameDifference(raw, previous.raw) <= stillThreshold;
+      previous = { raw, portrait };
+      // Leere (schwarze) Bilder sagen nichts über die Lage.
+      if (!still || frameContrast(raw) < 8) return current;
+
+      let next = current;
+      const sample = rotateSquare(raw, size, current);
+      if (anchor) {
+        const reference = anchor.sample;
+        const diff = (t: number) => shapeDifference(rotateSquare(sample, size, t), reference);
+        if (anchor.portrait !== portrait) {
+          next = ((current + (diff(1) <= diff(3) ? 1 : 3)) % 4) as QuarterTurns;
+        } else {
+          const unrotated = diff(0);
+          const half = diff(2);
+          if (unrotated >= 18 && half <= 12 && half <= unrotated * 0.5) next = ((current + 2) % 4) as QuarterTurns;
+        }
+      }
+      anchor = { sample: rotateSquare(raw, size, next), portrait };
+      return next;
+    },
+    reset() {
+      anchor = null;
+      previous = null;
+    },
+  };
 };

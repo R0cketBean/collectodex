@@ -55,10 +55,12 @@ export interface CardModalProps {
   cardmarketUrl?: string;
   /** Vorauswahl beim Übernehmen, z. B. Reverse Holo aus dem Kartenscanner. */
   initialVariant?: CatalogVariant;
+  /** Nur ansehen: vorhandener Bestand als Info (kein „fehlt noch“), ohne Abhaken, Löschen und Übernehmen. */
+  readOnly?: boolean;
   onClose: () => void;
 }
 
-const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo, setId, setName, lang, ownership, categories, onToggle, onAdd, onUnlink, onDelete, initialVariant = 'normal', cardmarketUrl, onClose }) => {
+const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo, setId, setName, lang, ownership, categories, onToggle, onAdd, onUnlink, onDelete, initialVariant = 'normal', cardmarketUrl, readOnly = false, onClose }) => {
   const price = detail ? summarizePricing(detail) : null;
   // Reverse auch dann, wenn TCGdex die Fassung (noch) nicht kennt, Cardmarket aber einen Reverse-Preis hat.
   const hasReverse = lang !== 'ja' && (Boolean(detail?.variants?.reverse) || (price?.reverseTrend ?? null) !== null);
@@ -146,7 +148,16 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
               {cardmarketUrl ? 'Auf Cardmarket öffnen' : 'Auf Cardmarket suchen'}
             </button>
 
-            <h3 className="mt-6 text-sm font-semibold text-gray-900 dark:text-gray-100">Dein Bestand</h3>
+            {(!readOnly || ownership.variants.length > 0) && (
+              <h3 className="mt-6 text-sm font-semibold text-gray-900 dark:text-gray-100">Dein Bestand</h3>
+            )}
+            {readOnly ? (
+              ownership.variants.length > 0 && (
+                <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                  Schon in deiner Sammlung{hasReverse ? `: ${ownership.variants.map(variantLabel).join(', ')}` : ''}
+                </p>
+              )
+            ) : (
             <div className="mt-2 flex flex-wrap gap-2">
               {(['normal', ...(hasReverse ? ['reverse'] : [])] as CatalogVariant[]).map((variant) => {
                 const has = ownership.variants.includes(variant);
@@ -171,6 +182,7 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
                 );
               })}
             </div>
+            )}
 
             {ownership.items.length > 0 && (
               <ul className="mt-3 space-y-1 text-sm">
@@ -182,6 +194,8 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
                     >
                       Eintrag in „{categoryName(item)}“ öffnen
                     </Link>
+                    {!readOnly && (
+                    <>
                     <button
                       type="button"
                       onClick={() => onUnlink(item.id)}
@@ -198,12 +212,14 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
                     >
                       Eintrag löschen
                     </button>
+                    </>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
 
-            {target && (
+            {!readOnly && target && (
               <div className="mt-4 rounded-md border border-gray-200 dark:border-gray-700 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <select

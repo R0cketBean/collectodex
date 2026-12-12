@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addToStack,
+  countNote,
   parseStack,
   setPhoto,
   setPrice,
@@ -125,5 +126,16 @@ describe('parseStack', () => {
     const saved = JSON.parse(JSON.stringify(addToStack([], card('sv01-1', { quantity: 2, price: price(1) }))));
     expect(parseStack([...saved, null, { cardId: 'x' }, 'kaputt'])).toEqual(saved);
     expect(parseStack('nichts')).toEqual([]);
+  });
+});
+
+describe('countNote', () => {
+  it('meldet eine Karte, die schon im Stapel lag, mit der Anzahl', () => {
+    expect(countNote('more', 2)).toBe('Bereits im Stapel – Anzahl auf 2 erhöht');
+    expect(countNote('repeat', 3)).toContain('(3×) – nicht noch einmal gezählt');
+  });
+
+  it('schweigt bei einer neuen Karte', () => {
+    expect(countNote('new', 1)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlusIcon,
   PencilIcon,
@@ -32,16 +32,17 @@ import { formatAttributeNumber, formatEur, formatSignedEur } from '../utils/form
 import { dangerButtonClass, inputClass, primaryButtonClass, secondaryButtonClass, selectClass } from '../utils/formStyles';
 import { useFeedback } from '../context/FeedbackContext';
 import { captureChanged, captureRemoved, restoreChanged, restoreRemoved } from '../utils/undo';
+import { catalogCardHref } from '../utils/catalogItem';
 import { getItemViewMode, setItemViewMode, type ItemViewMode } from '../utils/viewMode';
+
+// Wie lange ein angesprungener Eintrag hervorgehoben bleibt. In der Kachelansicht
+// dauert allein das Scrollen zu einer Karte weit unten gut eine Sekunde.
+const HIGHLIGHT_MS = 6000;
 
 // Reagiert auf die Tailwind md-Breakpoint-Grenze (768px). Damit rendern wir
 // nur die zum Viewport passende Variante (Tabelle ODER mobile Liste) statt
 // beide gleichzeitig — das halbiert bei großen Kategorien die gerenderten
 // Zeilen-Subtrees und damit die Render-/Wechselzeit (#67).
-// Wie lange ein angesprungener Eintrag hervorgehoben bleibt. In der Kachelansicht
-// dauert allein das Scrollen zu einer Karte weit unten gut eine Sekunde.
-const HIGHLIGHT_MS = 6000;
-
 const useIsDesktop = (): boolean => {
   const query = '(min-width: 768px)';
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -717,7 +718,7 @@ const CategoryItemsList: React.FC = () => {
                           if (item.id === highlightedItemId) highlightRef.current = el;
                         }}
                         className={`px-4 py-3 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-500 ${
-                          item.id === highlightedItemId ? 'bg-yellow-100' : ''
+                          item.id === highlightedItemId ? 'bg-yellow-100 dark:bg-yellow-500/20' : ''
                         }`}
                         onClick={() => handleEditItem(item)}
                       >
@@ -790,6 +791,17 @@ const CategoryItemsList: React.FC = () => {
                           </div>
                         </div>
                         
+                        {item.catalog && (
+                          <Link
+                            to={catalogCardHref(item.catalog)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="mx-2 p-1 text-pokemon-blue dark:text-blue-400"
+                            title="Im Katalog öffnen"
+                            aria-label={`${name} im Katalog öffnen`}
+                          >
+                            <RectangleStackIcon className="h-5 w-5" />
+                          </Link>
+                        )}
                         <ChevronRightIcon className="h-5 w-5 text-gray-400 dark:text-gray-500" />
                       </li>
                     );
@@ -855,7 +867,7 @@ const CategoryItemsList: React.FC = () => {
                             }}
                             className={`transition-colors duration-500 ${
                               item.id === highlightedItemId
-                                ? 'bg-yellow-100'
+                                ? 'bg-yellow-100 dark:bg-yellow-500/20'
                                 : selectedItems.includes(item.id)
                                 ? 'bg-blue-50 dark:bg-gray-700'
                                 : ''
@@ -917,6 +929,16 @@ const CategoryItemsList: React.FC = () => {
                                 >
                                   <PencilIcon className="h-5 w-5" />
                                 </button>
+                                {item.catalog && (
+                                  <Link
+                                    to={catalogCardHref(item.catalog)}
+                                    className="text-pokemon-blue dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 ml-2 inline-flex items-center justify-center"
+                                    title="Im Katalog öffnen"
+                                    aria-label={`${item.values?.name || 'Eintrag'} im Katalog öffnen`}
+                                  >
+                                    <RectangleStackIcon className="h-5 w-5" />
+                                  </Link>
+                                )}
                               </div>
                             </td>
                             
