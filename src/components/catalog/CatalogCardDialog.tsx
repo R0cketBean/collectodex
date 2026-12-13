@@ -6,10 +6,13 @@ import { useFeedback } from '../../context/FeedbackContext';
 import { toggleCatalogOwned, useCatalogOwned } from '../../hooks/useCatalogOwned';
 import { useCatalogSettings } from '../../hooks/useCatalogSettings';
 import { useAddCatalogCard } from '../../hooks/useAddCatalogCard';
+import { useWishActions } from '../../hooks/useWishActions';
+import { useWishlist } from '../../hooks/useWishlist';
 import type { CatalogLang, CatalogVariant, Category } from '../../types/models';
 import { cardOwnership, catalogSetKey, linkedItemsByCard } from '../../utils/catalogOwnership';
 import { buildCardmarketFilter } from '../../utils/catalogSettings';
 import { captureRemoved, restoreRemoved } from '../../utils/undo';
+import { wishedVariants, wishKey, type NewWish } from '../../utils/wishlist';
 import {
   cardmarketProductUrl,
   fetchCard,
@@ -64,6 +67,8 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
   const addCatalogCard = useAddCatalogCard();
   const { notify } = useFeedback();
   const settings = useCatalogSettings();
+  const wishes = useWishActions();
+  const wished = wishedVariants(useWishlist(), card.id, lang);
   const setKey = catalogSetKey(setId, lang);
   const checked = useCatalogOwned()[setKey];
   const linked = useMemo(() => linkedItemsByCard(items, setId, lang), [items, setId, lang]);
@@ -93,6 +98,17 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
       ? cardmarketProductUrl(price.idProduct, card.name, buildCardmarketFilter(settings, lang, strictLanguage))
       : undefined;
 
+  const wishOf = (variant: CatalogVariant): NewWish => ({
+    cardId: card.id,
+    setId,
+    setName: setName ?? detail?.set.name ?? setId,
+    localId: card.localId,
+    name: card.name,
+    ...(card.image ? { image: card.image } : {}),
+    lang,
+    variant,
+  });
+
   const add = async (category: Category, variant: CatalogVariant) => {
     const id = await addCatalogCard({
       category,
@@ -107,6 +123,11 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
     });
     if (onAdded) onAdded(category, id, card.name);
     else navigate(`/category/${category.id}?highlight=${id}`);
+    // Wunsch erfüllt: von der Liste streichen.
+    if (wished.includes(variant)) {
+      const undo = wishes.take([wishKey(wishOf(variant))]);
+      notify(`„${card.name}“ übernommen und von der Wunschliste gestrichen`, { undo });
+    }
   };
 
   return (
@@ -123,6 +144,10 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
       initialVariant={initialVariant}
       cardmarketUrl={cardmarketUrl}
       readOnly={readOnly}
+      wished={wished}
+      onToggleWish={(variant) =>
+        wished.includes(variant) ? wishes.remove([wishOf(variant)]) : wishes.add(wishOf(variant))
+      }
       onToggle={(variant) => toggleCatalogOwned(setKey, card.id, variant)}
       onAdd={add}
       onUnlink={(itemId) => setItemCatalogRefs({ [itemId]: null })}

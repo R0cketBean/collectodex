@@ -6,7 +6,8 @@
 import { useEffect, useRef } from 'react';
 import type { Category, CollectionItem } from '../types/models';
 import { wrapBackup } from '../utils/backup';
-import { getCatalogOwned } from './useCatalogOwned';
+import { loadCatalogOwned } from './useCatalogOwned';
+import { loadWishlist } from './useWishlist';
 import { inlineItemImages } from '../utils/imageStorage';
 import {
   loadBackupSettings,
@@ -53,7 +54,7 @@ export const useAutoBackup = ({
         // Bilder für die Sicherung wieder einbetten, damit sie allein vollständig ist (#120).
         const itemsWithImages = await inlineItemImages(items);
         const json = JSON.stringify(
-          wrapBackup({ categories, items: itemsWithImages, catalogOwned: getCatalogOwned() }),
+          wrapBackup({ categories, items: itemsWithImages, catalogOwned: await loadCatalogOwned(), wishlist: await loadWishlist() }),
           null,
           2
         );

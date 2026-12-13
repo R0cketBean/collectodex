@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { CheckIcon, HeartIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { HeartIcon as HeartSolidIcon } from '@heroicons/react/24/solid';
 import FallbackImage from './FallbackImage';
 import { openExternal } from '../../utils/openExternal';
 import type { CatalogLang, CatalogVariant, Category, CollectionItem } from '../../types/models';
@@ -50,10 +51,13 @@ export interface CardModalProps {
   initialVariant?: CatalogVariant;
   /** Nur ansehen: vorhandener Bestand als Info (kein „fehlt noch“), ohne Abhaken, Löschen und Übernehmen. */
   readOnly?: boolean;
+  /** Fassungen auf der Wunschliste; ohne `onToggleWish` fehlt der Abschnitt. */
+  wished?: CatalogVariant[];
+  onToggleWish?: (variant: CatalogVariant) => void;
   onClose: () => void;
 }
 
-const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo, setId, setName, lang, ownership, categories, onToggle, onAdd, onUnlink, onDelete, initialVariant = 'normal', cardmarketUrl, readOnly = false, onClose }) => {
+const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo, setId, setName, lang, ownership, categories, onToggle, onAdd, onUnlink, onDelete, initialVariant = 'normal', cardmarketUrl, readOnly = false, wished = [], onToggleWish, onClose }) => {
   const price = detail ? summarizePricing(detail) : null;
   // Reverse auch dann, wenn TCGdex die Fassung (noch) nicht kennt, Cardmarket aber einen Reverse-Preis hat.
   const hasReverse = lang !== 'ja' && (Boolean(detail?.variants?.reverse) || (price?.reverseTrend ?? null) !== null);
@@ -211,6 +215,38 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
                   </li>
                 ))}
               </ul>
+            )}
+
+            {!readOnly && onToggleWish && (
+              <>
+                <h3 className="mt-6 text-sm font-semibold text-gray-900 dark:text-gray-100">Wunschliste</h3>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(['normal', 'reverse'] as CatalogVariant[])
+                    .filter((v) => v === 'normal' || hasReverse || wished.includes(v))
+                    .map((variant) => {
+                      const on = wished.includes(variant);
+                      const Icon = on ? HeartSolidIcon : HeartIcon;
+                      const label = variant === 'reverse' ? 'Reverse Holo' : hasReverse ? 'Normal' : on ? 'Gewünscht' : 'Wünsche ich mir';
+                      return (
+                        <button
+                          key={variant}
+                          type="button"
+                          onClick={() => onToggleWish(variant)}
+                          aria-pressed={on}
+                          aria-label={`Wunschliste: ${label}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${
+                            on
+                              ? 'border-pink-500 bg-pink-500 text-white'
+                              : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-pink-500'
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                          {label}
+                        </button>
+                      );
+                    })}
+                </div>
+              </>
             )}
 
             {!readOnly && target && (

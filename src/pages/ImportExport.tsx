@@ -11,7 +11,8 @@ import { useCategoriesData, useCollectionActions } from '../context/CollectionCo
 import { useLoading } from '../context/LoadingContext';
 import { useFeedback } from '../context/FeedbackContext';
 import { wrapBackup, validateBackup } from '../utils/backup';
-import { getCatalogOwned, replaceCatalogOwned } from '../hooks/useCatalogOwned';
+import { loadCatalogOwned, replaceCatalogOwned } from '../hooks/useCatalogOwned';
+import { loadWishlist, replaceWishlist } from '../hooks/useWishlist';
 import { externalizeItemImages, inlineItemImages } from '../utils/imageStorage';
 import CardmarketImport from '../components/cardmarket/CardmarketImport';
 import { getPendingImport } from '../components/cardmarket/pendingImport';
@@ -108,7 +109,7 @@ const ImportExport: React.FC = () => {
         setPhase('Erstelle Datei...');
         // In eine versionierte Hülle verpacken, damit künftige
         // Formatänderungen migrierbar bleiben (#30).
-        const dataStr = JSON.stringify(wrapBackup({ ...data, items, catalogOwned: getCatalogOwned() }), null, 2);
+        const dataStr = JSON.stringify(wrapBackup({ ...data, items, catalogOwned: await loadCatalogOwned(), wishlist: await loadWishlist() }), null, 2);
         const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
         setPhase('Speichere...');
         downloadBlob(blob, 'collectodex-export.json');
@@ -257,6 +258,7 @@ const ImportExport: React.FC = () => {
                 importData({ ...validation.data, items });
                 // Ältere Sicherungen kennen keine Katalog-Markierungen: dann bleiben die vorhandenen.
                 if (validation.data.catalogOwned) replaceCatalogOwned(validation.data.catalogOwned);
+                if (validation.data.wishlist) replaceWishlist(validation.data.wishlist);
                 hideLoading();
                 setIsLoading(false);
                 setImportError(null);
