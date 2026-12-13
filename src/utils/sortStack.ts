@@ -153,9 +153,10 @@ const csvNumber = (v: number | null) => (v === null ? '' : v.toFixed(2).replace(
  * Sichten-Stapel als CSV, nach Wert sortiert. Mit BOM, damit Excel Umlaute
  * richtig liest. „Preisart“ sagt, woher der Stückpreis stammt; „ab“ und
  * Marktpreis (30-Tage-Schnitt) stehen unabhängig von der Einstellung daneben.
+ * Die Karten-ID braucht der Import (utils/sortStackImport).
  */
 export const sortStackCsv = (stack: StackEntry[], threshold: number, basis: SortPriceBasis = 'avg30'): string => {
-  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)', 'Marktpreis (EUR)'];
+  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)', 'Marktpreis (EUR)', 'Karten-ID'];
   const rows = sortByValue(stack, basis).map((e) => {
     const source = sortPrice(e, basis)?.source;
     const price = sortValue(e, basis);
@@ -172,6 +173,7 @@ export const sortStackCsv = (stack: StackEntry[], threshold: number, basis: Sort
       source ? SORT_PRICE_LABEL[source] : '',
       csvNumber(unitPrice(e)),
       csvNumber(marketPrice(e.price, e.variant)?.value ?? null),
+      csvCell(e.cardId),
     ].join(';');
   });
   return `\uFEFF${[header.join(';'), ...rows].join('\r\n')}\r\n`;
