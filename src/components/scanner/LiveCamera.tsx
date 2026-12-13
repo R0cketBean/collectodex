@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUturnRightIcon, CameraIcon } from '@heroicons/react/24/outline';
 import { createAutoCapture, toGray } from '../../utils/autoCapture';
+import { coerceZoom, formatZoom, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, zoomCrop } from '../../utils/cameraZoom';
 import { createRotationTracker, rotateSquare } from '../../utils/frameRotation';
 import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyles';
 
@@ -28,6 +29,7 @@ export interface CameraShot {
 const DEVICE_KEY = 'collectodex_scanner_camera';
 const ROTATION_KEY = 'collectodex_scanner_rotation';
 const STABILIZE_KEY = 'collectodex_scanner_stabilize';
+const ZOOM_KEY = 'collectodex_scanner_zoom';
 // Quadratische Proben: Dreht das iPhone sein Bild, tauscht es Breite und
 // Höhe – im Quadrat ist das genau eine Drehung (utils/frameRotation.ts).
 const SAMPLE = 48;
@@ -55,6 +57,14 @@ const readRotation = (): Rotation => {
     return value === 90 || value === 180 || value === 270 ? value : 0;
   } catch {
     return 0;
+  }
+};
+
+const readZoom = (): number => {
+  try {
+    return coerceZoom(localStorage.getItem(ZOOM_KEY));
+  } catch {
+    return MIN_ZOOM;
   }
 };
 
@@ -111,6 +121,21 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
     },
     [setRotation]
   );
+  // Digitaler Zoom: Anzeige, Aufnahme und Automatik nutzen nur die Bildmitte.
+  const [zoom, setZoomState] = useState(readZoom);
+  const setZoom = (value: string) => {
+    const next = coerceZoom(value);
+    setZoomState(next);
+    // Das Bild ist jetzt ein anderes. Eine liegende Karte wird noch einmal
+    // gelesen (vorher vielleicht unlesbar), im Stapel aber nicht doppelt gezählt.
+    autoCapture.current.reset();
+    tracker.current.reset();
+    try {
+      localStorage.setItem(ZOOM_KEY, String(next));
+    } catch {
+      // Nur eine Bequemlichkeit.
+    }
+  };
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -189,13 +214,14 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
     const v = video.current;
     if (!v || !v.videoWidth) return;
     const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = rotatedSize(v.videoWidth, v.videoHeight, rotation);
+    const crop = zoomCrop(v.videoWidth, v.videoHeight, zoom);
+    [canvas.width, canvas.height] = rotatedSize(crop.width, crop.height, rotation);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     // Aufnahme so drehen wie die Anzeige.
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate((rotation * Math.PI) / 180);
-    ctx.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
+    ctx.drawImage(v, crop.x, crop.y, crop.width, crop.height, -crop.width / 2, -crop.height / 2, crop.width, crop.height);
     if (!auto) autoCapture.current.captured();
     onCapture(canvas.toDataURL('image/jpeg', 0.92), {
       auto,
@@ -205,7 +231,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
       },
       unreadable: () => autoCapture.current.retry(),
     });
-  }, [onCapture, rotation, stabilize, turnBy]);
+  }, [onCapture, rotation, stabilize, turnBy, zoom]);
 
   // Takt: kleine Probe des Kamerabilds, so gedreht wie die Anzeige.
   // 1. Drehung ausgleichen: Hat das iPhone sein Bild gedreht, zurückdrehen.
@@ -222,7 +248,8 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
       sampleCanvas.current ??= Object.assign(document.createElement('canvas'), { width: SAMPLE, height: SAMPLE });
       const ctx = sampleCanvas.current.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
-      ctx.drawImage(v, 0, 0, SAMPLE, SAMPLE);
+      const crop = zoomCrop(v.videoWidth, v.videoHeight, zoom);
+      ctx.drawImage(v, crop.x, crop.y, crop.width, crop.height, 0, 0, SAMPLE, SAMPLE);
       const raw = toGray(ctx.getImageData(0, 0, SAMPLE, SAMPLE).data);
       let turns = rotationRef.current / 90;
       if (watchRotation) {
@@ -235,7 +262,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
       if (watchStill && autoCapture.current.feed(rotateSquare(raw, SAMPLE, turns))) capture(true);
     }, SAMPLE_MS);
     return () => window.clearInterval(timer);
-  }, [ready, auto, paused, stabilize, capture, setRotation]);
+  }, [ready, auto, paused, stabilize, capture, setRotation, zoom]);
 
   return (
     <div>
@@ -252,7 +279,7 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
             height: rotation % 180 === 0 ? '100%' : '75%',
             // Tailwind begrenzt Videos sonst auf 100 % Breite.
             maxWidth: 'none',
-            transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+            transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${zoom})`,
           }}
         />
         {ready && (
@@ -286,6 +313,22 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
           </div>
         )}
       </div>
+
+      <label className="mt-3 flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
+        Zoom
+        <input
+          type="range"
+          min={MIN_ZOOM}
+          max={MAX_ZOOM}
+          step={ZOOM_STEP}
+          value={zoom}
+          onChange={(e) => setZoom(e.target.value)}
+          aria-valuetext={formatZoom(zoom)}
+          title="Vergrößert die Bildmitte. Mehr Schärfe bringt nur ein kleinerer Abstand zur Karte."
+          className="min-w-0 flex-1 accent-pokemon-blue"
+        />
+        <span className="w-10 text-right tabular-nums">{formatZoom(zoom)}</span>
+      </label>
 
       {devices.length > 1 && (
         <label className="mt-3 block">
