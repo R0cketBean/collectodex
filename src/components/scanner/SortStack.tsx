@@ -4,8 +4,9 @@ import { ArrowDownTrayIcon, ExclamationTriangleIcon, MinusIcon, PlusIcon, TrashI
 import SortPriceField from './SortPriceField';
 import SortStackImport from './SortStackImport';
 import FallbackImage from '../catalog/FallbackImage';
-import StackSearch from './StackSearch';
+import StackToolbar from './StackToolbar';
 import { useFeedback } from '../../context/FeedbackContext';
+import { useStackView } from '../../hooks/useStackView';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
 import type { SortPriceBasis } from '../../utils/catalogSettings';
@@ -13,7 +14,6 @@ import type { StackEntry } from '../../utils/scanStack';
 import {
   isPriceUnsure,
   parseThreshold,
-  sortByValue,
   sortPrice,
   sortStackCsv,
   sortTotals,
@@ -22,7 +22,6 @@ import {
 } from '../../utils/sortStack';
 import type { ImportedEntry } from '../../utils/sortStackImport';
 import { inputClass, secondaryButtonSmallClass } from '../../utils/formStyles';
-import { searchStack } from '../../utils/stackSearch';
 
 // Sichten-Stapel des Kartenscanners: Doppelte oder Bulk durchscannen und an
 // einer Grenze in „lohnt sich“ und „Bulk“ trennen. Ändert die Sammlung nicht;
@@ -132,11 +131,11 @@ interface SortStackProps {
 const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onCheckPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
   const { notify } = useFeedback();
   const [confirmClear, setConfirmClear] = useState(false);
-  const [query, setQuery] = useState('');
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
   useEffect(() => setThresholdText(threshold.toFixed(2).replace('.', ',')), [threshold]);
   const totals = sortTotals(stack, threshold, basis);
-  const shown = searchStack(sortByValue(stack, basis), query);
+  const priceOf = (e: StackEntry) => sortPrice(e, basis)?.value ?? null;
+  const view = useStackView(stack, priceOf, 'collectodex_scanner_sort_stack_order', { key: 'price', direction: 'desc' });
 
   const commitThreshold = () => {
     const value = parseThreshold(thresholdText);
@@ -199,10 +198,18 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
         </p>
       ) : (
         <>
-        <StackSearch query={query} onQuery={setQuery} hits={shown} />
+        <StackToolbar
+          stack={stack}
+          shown={view.shown}
+          filter={view.filter}
+          onFilter={view.setFilter}
+          sort={view.sort}
+          onSort={view.setSort}
+          priceOf={priceOf}
+        />
         <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-          {shown.map((e) => {
-            const price = sortPrice(e, basis)?.value ?? null;
+          {view.shown.map((e) => {
+            const price = priceOf(e);
             const verdict = sortVerdict(e, threshold, basis);
             const style = VERDICT_STYLE[verdict];
             return (

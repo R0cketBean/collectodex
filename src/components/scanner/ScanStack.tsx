@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import FallbackImage from '../catalog/FallbackImage';
-import StackSearch from './StackSearch';
+import StackToolbar from './StackToolbar';
 import { useCategoriesData } from '../../context/CollectionContext';
 import { useFeedback } from '../../context/FeedbackContext';
+import { useStackView } from '../../hooks/useStackView';
 import { useAddCatalogCard } from '../../hooks/useAddCatalogCard';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
 import { stackTotals, unitPrice, type StackEntry } from '../../utils/scanStack';
 import { primaryButtonClass, secondaryButtonSmallClass, selectClass } from '../../utils/formStyles';
-import { searchStack } from '../../utils/stackSearch';
 
 // Stapel des Kartenscanners (#171): gesammelte Karten mit Anzahl, Fassung und
 // Preis, darunter der Gesamtwert. Am Ende alles auf einmal übernehmen.
@@ -24,6 +24,7 @@ interface ScanStackProps {
   onOpen: (entry: StackEntry) => void;
 }
 
+const unitPriceOf = (e: StackEntry) => unitPrice(e);
 const LANG_LABEL = { de: 'DE', en: 'EN', ja: 'JP' } as const;
 
 const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onRemove, onRemoveMany, onClear, onOpen }) => {
@@ -35,9 +36,8 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
   const [targetId, setTargetId] = useState(() => (targets.find((c) => c.id === 'singles') ?? targets[0])?.id ?? '');
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [query, setQuery] = useState('');
   const totals = stackTotals(stack);
-  const shown = searchStack(stack, query);
+  const view = useStackView(stack, unitPriceOf, 'collectodex_scanner_stack_order', { key: 'scanned', direction: 'desc' });
   const target = targets.find((c) => c.id === targetId);
 
   const addAll = async () => {
@@ -97,9 +97,17 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
         </div>
       </div>
 
-      <StackSearch query={query} onQuery={setQuery} hits={shown} />
+      <StackToolbar
+        stack={stack}
+        shown={view.shown}
+        filter={view.filter}
+        onFilter={view.setFilter}
+        sort={view.sort}
+        onSort={view.setSort}
+        priceOf={unitPriceOf}
+      />
       <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-        {shown.map((e) => {
+        {view.shown.map((e) => {
           const price = unitPrice(e);
           return (
             <li key={e.key} className="flex items-center gap-3 px-4 py-2">
