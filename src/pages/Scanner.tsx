@@ -816,7 +816,6 @@ const Scanner: React.FC = () => {
               onQuantity={sortApi.setQuantity}
               onVariant={sortApi.setVariant}
               onOwnPrice={sortApi.setOwnPrice}
-              onCheckPrice={checkPrice}
               onRemove={sortApi.remove}
               onImport={sortApi.importEntries}
               onRestore={sortApi.restore}

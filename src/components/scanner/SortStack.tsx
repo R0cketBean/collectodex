@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownTrayIcon, ExclamationTriangleIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ArrowDownTrayIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import SortPriceField from './SortPriceField';
 import SortStackImport from './SortStackImport';
 import FallbackImage from '../catalog/FallbackImage';
+import StackCardmarketLink from './StackCardmarketLink';
 import StackToolbar from './StackToolbar';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useStackView } from '../../hooks/useStackView';
@@ -118,8 +119,6 @@ interface SortStackProps {
   onVariant: (key: string, variant: CatalogVariant) => void;
   /** Eigenen Stückpreis setzen; `null` nimmt ihn zurück. */
   onOwnPrice: (key: string, price: number | null) => void;
-  /** Cardmarket-Seite der Karte öffnen. */
-  onCheckPrice: (entry: StackEntry) => void;
   onRemove: (key: string) => void;
   onImport: (entries: ImportedEntry[], mode: 'add' | 'replace') => void;
   /** Stapel wiederherstellen („Rückgängig“ nach dem Import). */
@@ -128,7 +127,7 @@ interface SortStackProps {
   onOpen: (entry: StackEntry) => void;
 }
 
-const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onCheckPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
+const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
   const { notify } = useFeedback();
   const [confirmClear, setConfirmClear] = useState(false);
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
@@ -246,8 +245,13 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
                     {LANG_LABEL[e.lang]} · {e.setName} · {e.localId}
                   </div>
                 </div>
-                <span className={`hidden flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold sm:inline ${style.badge}`}>
-                  {style.label}
+                <StackCardmarketLink entry={e} unsure={isPriceUnsure(e)} />
+                {/* Feste Breite, damit die Spalten davor untereinander stehen. In schmalen Fenstern
+                    reichen grüner Streifen und Abdunklung, sonst läuft die Zeile über. */}
+                <span className="hidden w-24 flex-shrink-0 justify-end lg:flex">
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${style.badge}`}>
+                    {style.label}
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -282,20 +286,6 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
                     <PlusIcon className="h-4 w-4" />
                   </button>
                 </div>
-                {isPriceUnsure(e) ? (
-                  <button
-                    type="button"
-                    onClick={() => onCheckPrice(e)}
-                    aria-label={`${e.name}: Preis auf Cardmarket nachsehen`}
-                    title="„ab“ und Schnitt liegen weit auseinander – auf Cardmarket nachsehen"
-                    className="flex-shrink-0 rounded p-1 text-amber-600 hover:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-900/40"
-                  >
-                    <ExclamationTriangleIcon className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                ) : (
-                  // Platzhalter, damit die Spalten untereinander stehen.
-                  <span aria-hidden="true" className="w-6 flex-shrink-0" />
-                )}
                 <div className="w-24 flex-shrink-0 text-right tabular-nums text-gray-900 dark:text-gray-100">
                   <SortPriceField entry={e} basis={basis} onOwnPrice={onOwnPrice} />
                   {e.quantity > 1 && price !== null && (
