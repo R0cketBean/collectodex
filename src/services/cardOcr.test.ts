@@ -130,6 +130,26 @@ describe('createWorker', () => {
     worker.stop();
   });
 
+  it('startet nach einem Fehler der Texterkennung neu und liest das Foto noch einmal', async () => {
+    // macOS hat das übersetzte Modell gelöscht: Der laufende Prozess bleibt kaputt, ein neuer liest wieder.
+    const failure = { error: 'Texterkennung fehlgeschlagen: e5rtError("… call failed", 13)' };
+    const { spawnFn, started } = fakeProgram(() => (spawnFn.mock.calls.length === 1 ? failure : { lines: [] }));
+    const worker = cardOcr.createWorker('/bin/card-ocr', { spawnFn });
+    const [a, b] = await Promise.all([worker.run('/a.jpg'), worker.run('/b.jpg')]);
+    expect([a, b]).toEqual([{ lines: [] }, { lines: [] }]);
+    expect(started[0].kill).toHaveBeenCalled();
+    expect(spawnFn).toHaveBeenCalledTimes(2);
+    worker.stop();
+  });
+
+  it('versucht es nur einmal neu und meldet dann einen verständlichen Fehler', async () => {
+    const { spawnFn, started } = fakeProgram(() => ({ error: 'Texterkennung fehlgeschlagen: e5rtError("…", 13)' }));
+    const worker = cardOcr.createWorker('/bin/card-ocr', { spawnFn });
+    await expect(worker.run('/a.jpg')).rejects.toThrow(/noch einmal scannen.*e5rtError/);
+    expect(spawnFn).toHaveBeenCalledTimes(2);
+    expect(started[1].kill).toHaveBeenCalled();
+  });
+
   it('startet neu, wenn das Programm hängt oder abstürzt', async () => {
     let hang = true;
     const { spawnFn, started } = fakeProgram(() => (hang ? null : { lines: [] }));

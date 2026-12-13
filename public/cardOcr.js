@@ -23,6 +23,8 @@ const READY_TIMEOUT_MS = 120000;
 const JOB_TIMEOUT_MS = 20000;
 // Ohne Scan so lange laufen lassen, dann Speicher freigeben.
 const IDLE_MS = 15 * 60 * 1000;
+// Meldung von card-ocr, wenn Apples Texterkennung selbst scheitert (nicht das Bild).
+const RECOGNITION_FAILED = /^Texterkennung fehlgeschlagen/;
 const DATA_URL = /^data:image\/(png|jpe?g|heic|heif|webp|tiff|gif|bmp);base64,/i;
 
 /**
@@ -74,7 +76,10 @@ const parseOutput = (output) => {
 /**
  * Hält das Hilfsprogramm im Dauerbetrieb. Aufträge laufen nacheinander; ein
  * Auftrag wartet, bis das Programm bereit ist. Stürzt es ab oder antwortet
- * nicht, wird es beendet und beim nächsten Auftrag neu gestartet.
+ * nicht, wird es beendet und beim nächsten Auftrag neu gestartet. Scheitert
+ * die Texterkennung selbst, wird das Foto in einem frischen Prozess noch
+ * einmal gelesen: macOS löscht mitunter das übersetzte Modell, während das
+ * Programm läuft, und dann scheitert es dort immer wieder.
  */
 function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, jobMs = JOB_TIMEOUT_MS, idleMs = IDLE_MS } = {}) {
   let proc = null;
@@ -167,7 +172,7 @@ function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, job
     return proc;
   };
 
-  const job = async (file, preview, lang) => {
+  const attempt = async (file, preview, lang) => {
     const current = ensure();
     try {
       await withTimeout(current.ready, readyMs, 'Die Texterkennung startet nicht.');
@@ -177,11 +182,26 @@ function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, job
       if (typeof message.error === 'string') throw new Error(message.error);
       return message;
     } catch (error) {
-      // Hängt das Programm, beim nächsten Mal frisch starten.
-      if (/startet nicht|antwortet nicht/.test(error.message) && proc === current) stop();
+      // Hängt das Programm oder ist sein Modell weg, beim nächsten Mal frisch starten.
+      const broken = /startet nicht|antwortet nicht/.test(error.message) || RECOGNITION_FAILED.test(error.message);
+      if (broken && proc === current) stop();
       throw error;
     } finally {
       touch();
+    }
+  };
+
+  const job = async (file, preview, lang) => {
+    try {
+      return await attempt(file, preview, lang);
+    } catch (error) {
+      if (!RECOGNITION_FAILED.test(error.message)) throw error;
+    }
+    try {
+      return await attempt(file, preview, lang);
+    } catch (error) {
+      if (!RECOGNITION_FAILED.test(error.message)) throw error;
+      throw new Error(`Die Texterkennung von macOS streikt gerade. Bitte noch einmal scannen. (${error.message})`);
     }
   };
 
