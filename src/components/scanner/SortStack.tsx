@@ -4,6 +4,7 @@ import { ArrowDownTrayIcon, ExclamationTriangleIcon, MinusIcon, PlusIcon, TrashI
 import SortPriceField from './SortPriceField';
 import SortStackImport from './SortStackImport';
 import FallbackImage from '../catalog/FallbackImage';
+import StackSearch from './StackSearch';
 import { useFeedback } from '../../context/FeedbackContext';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
@@ -21,6 +22,7 @@ import {
 } from '../../utils/sortStack';
 import type { ImportedEntry } from '../../utils/sortStackImport';
 import { inputClass, secondaryButtonSmallClass } from '../../utils/formStyles';
+import { searchStack } from '../../utils/stackSearch';
 
 // Sichten-Stapel des Kartenscanners: Doppelte oder Bulk durchscannen und an
 // einer Grenze in „lohnt sich“ und „Bulk“ trennen. Ändert die Sammlung nicht;
@@ -130,10 +132,11 @@ interface SortStackProps {
 const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onCheckPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
   const { notify } = useFeedback();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [query, setQuery] = useState('');
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
   useEffect(() => setThresholdText(threshold.toFixed(2).replace('.', ',')), [threshold]);
   const totals = sortTotals(stack, threshold, basis);
-  const sorted = sortByValue(stack, basis);
+  const shown = searchStack(sortByValue(stack, basis), query);
 
   const commitThreshold = () => {
     const value = parseThreshold(thresholdText);
@@ -195,8 +198,10 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
           Noch nichts gesichtet. Sichere Treffer landen automatisch hier, andere Treffer mit „Zum Stapel“.
         </p>
       ) : (
+        <>
+        <StackSearch query={query} onQuery={setQuery} hits={shown} />
         <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-          {sorted.map((e) => {
+          {shown.map((e) => {
             const price = sortPrice(e, basis)?.value ?? null;
             const verdict = sortVerdict(e, threshold, basis);
             const style = VERDICT_STYLE[verdict];
@@ -302,6 +307,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
             );
           })}
         </ul>
+        </>
       )}
 
       <SortStackImport stackCards={totals.valuable.cards + totals.bulk.cards + totals.unpriced} onImport={importCsv}>

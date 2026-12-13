@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import FallbackImage from '../catalog/FallbackImage';
+import StackSearch from './StackSearch';
 import { useCategoriesData } from '../../context/CollectionContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useAddCatalogCard } from '../../hooks/useAddCatalogCard';
@@ -8,6 +9,7 @@ import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
 import { stackTotals, unitPrice, type StackEntry } from '../../utils/scanStack';
 import { primaryButtonClass, secondaryButtonSmallClass, selectClass } from '../../utils/formStyles';
+import { searchStack } from '../../utils/stackSearch';
 
 // Stapel des Kartenscanners (#171): gesammelte Karten mit Anzahl, Fassung und
 // Preis, darunter der Gesamtwert. Am Ende alles auf einmal übernehmen.
@@ -33,7 +35,9 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
   const [targetId, setTargetId] = useState(() => (targets.find((c) => c.id === 'singles') ?? targets[0])?.id ?? '');
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [query, setQuery] = useState('');
   const totals = stackTotals(stack);
+  const shown = searchStack(stack, query);
   const target = targets.find((c) => c.id === targetId);
 
   const addAll = async () => {
@@ -93,8 +97,9 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
         </div>
       </div>
 
+      <StackSearch query={query} onQuery={setQuery} hits={shown} />
       <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-        {stack.map((e) => {
+        {shown.map((e) => {
           const price = unitPrice(e);
           return (
             <li key={e.key} className="flex items-center gap-3 px-4 py-2">
