@@ -15,6 +15,8 @@ export interface StackPrice {
   avg30: number | null;
   reverseTrend: number | null;
   reverseLow: number | null;
+  /** Fehlt bei Stapeln, die vor dieser Angabe gespeichert wurden. */
+  reverseAvg30?: number | null;
   idProduct: number | null;
 }
 
@@ -34,6 +36,8 @@ export interface StackEntry {
   quantity: number;
   /** Cardmarket-Preise; `null`, wenn keine bekannt sind, fehlt, solange sie laden. */
   price?: StackPrice | null;
+  /** Selbst eingetragener Stückpreis (Sichten); hat Vorrang vor den Cardmarket-Werten. */
+  ownPrice?: number;
   /** Ob es die Karte als Reverse Holo gibt (aus den Kartendetails). */
   hasReverse?: boolean;
 }
@@ -75,7 +79,18 @@ export const setQuantity = (stack: StackEntry[], key: string, quantity: number):
     ? stack.filter((e) => e.key !== key)
     : stack.map((e) => (e.key === key ? { ...e, quantity: Math.floor(quantity) } : e));
 
-/** Fassung ändern; gibt es die Karte in der neuen Fassung schon, werden beide zusammengelegt. */
+/** Eigenen Stückpreis setzen; `null` nimmt ihn zurück. */
+export const setOwnPrice = (stack: StackEntry[], key: string, ownPrice: number | null): StackEntry[] =>
+  stack.map((e) => {
+    if (e.key !== key) return e;
+    const { ownPrice: _old, ...rest } = e;
+    return ownPrice === null ? rest : { ...rest, ownPrice };
+  });
+
+/**
+ * Fassung ändern; gibt es die Karte in der neuen Fassung schon, werden beide
+ * zusammengelegt. Ein eigener Preis gilt nur für seine Fassung und entfällt.
+ */
 export const setVariant = (stack: StackEntry[], key: string, variant: CatalogVariant): StackEntry[] => {
   const entry = stack.find((e) => e.key === key);
   if (!entry || entry.variant === variant) return stack;
@@ -86,7 +101,7 @@ export const setVariant = (stack: StackEntry[], key: string, variant: CatalogVar
       .filter((e) => e.key !== key)
       .map((e) => (e.key === nextKey ? { ...e, quantity: e.quantity + entry.quantity } : e));
   }
-  return stack.map((e) => (e.key === key ? { ...e, variant, key: nextKey } : e));
+  return setOwnPrice(stack, key, null).map((e) => (e.key === key ? { ...e, variant, key: nextKey } : e));
 };
 
 /** Scan-Foto nachtragen; ein schon vorhandenes bleibt. */
@@ -162,6 +177,7 @@ export const parseStack = (raw: unknown): StackEntry[] => {
       variant,
       quantity,
       price: r.price && typeof r.price === 'object' ? (r.price as StackPrice) : undefined,
+      ...(typeof r.ownPrice === 'number' && Number.isFinite(r.ownPrice) && r.ownPrice >= 0 ? { ownPrice: r.ownPrice } : {}),
       hasReverse: typeof r.hasReverse === 'boolean' ? r.hasReverse : undefined,
     };
     return [{ ...entry, key: stackKey(entry) }];

@@ -9,12 +9,15 @@ import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
 import { countNote, stackKey, stackTotals, type CountKind, type NewStackEntry, type StackEntry } from '../utils/scanStack';
 import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
 import { useFeedback } from '../context/FeedbackContext';
+import { useCatalogSettings } from '../hooks/useCatalogSettings';
 import { findScanCandidates, tcgdexSource } from '../services/cardScan';
 import { createVisualMatcher } from '../services/imageMatch';
-import { CATALOG_LANGUAGES, catalogCardImageSources, formatEur, isCatalogLang } from '../services/tcgdex';
+import { CATALOG_LANGUAGES, cardmarketProductUrl, catalogCardImageSources, formatEur, isCatalogLang } from '../services/tcgdex';
 import type { OcrResult } from '../types/electron';
 import type { CatalogLang, CatalogVariant } from '../types/models';
 import { isConfident, parseScan, type RankedCandidate, type ScanInfo } from '../utils/cardScan';
+import { buildCardmarketFilter } from '../utils/catalogSettings';
+import { openExternal } from '../utils/openExternal';
 import { shrinkDataUrl } from '../utils/imageStorage';
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonSmallClass } from '../utils/formStyles';
 
@@ -157,6 +160,7 @@ const Scanner: React.FC = () => {
   // Sichten: eigener Stapel, eigene Grenze; zuletzt gesichtete Karte für die große Anzeige.
   const sortApi = useScanStack(SORT_STACK_KEY);
   const sortStack = sortApi.stack;
+  const catalogSettings = useCatalogSettings();
   const [purpose, setPurposeState] = useState<Purpose>(readPurpose);
   const purposeRef = useRef(purpose);
   purposeRef.current = purpose;
@@ -225,6 +229,10 @@ const Scanner: React.FC = () => {
       // Nur eine Bequemlichkeit.
     }
   };
+
+  // Sichten: Cardmarket-Seite der Karte, immer nach ihrer Sprache gefiltert.
+  const checkPrice = (e: StackEntry) =>
+    openExternal(cardmarketProductUrl(e.price?.idProduct, e.name, buildCardmarketFilter(catalogSettings, e.lang, true)));
 
   const variantNow = (): CatalogVariant => (reverseRef.current ? 'reverse' : 'normal');
   const countInStack = (c: RankedCandidate) =>
@@ -647,7 +655,7 @@ const Scanner: React.FC = () => {
                       }
                     />
                   ) : purpose === 'sort' && lastSorted ? (
-                    <SortVerdictBanner entry={lastSorted} threshold={threshold} note={countedNote} />
+                    <SortVerdictBanner entry={lastSorted} threshold={threshold} note={countedNote} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
                   ) : purpose === 'collect' && count && countedNote ? (
                     <ScanNotice tone="neutral" title={count.name} text={countedNote} />
                   ) : (
@@ -805,6 +813,8 @@ const Scanner: React.FC = () => {
               onThreshold={setThreshold}
               onQuantity={sortApi.setQuantity}
               onVariant={sortApi.setVariant}
+              onOwnPrice={sortApi.setOwnPrice}
+              onCheckPrice={checkPrice}
               onRemove={sortApi.remove}
               onClear={sortApi.clear}
               onOpen={(e: StackEntry) => setSelected(e)}

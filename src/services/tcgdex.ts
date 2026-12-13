@@ -261,6 +261,7 @@ export interface PriceSummary {
   /** Reverse-Holo-Trend, nur wenn die Karte eine Reverse-Fassung hat. */
   reverseTrend: number | null;
   reverseLow: number | null;
+  reverseAvg30: number | null;
   updated: string | null;
   idProduct: number | null;
 }
@@ -285,6 +286,7 @@ export const summarizePricing = (card: Pick<CardDetail, 'pricing' | 'variants'>)
     avg30: num(cm?.avg30),
     reverseTrend: hasReverse ? num(cm?.['trend-holo']) ?? num(cm?.['avg-holo']) : null,
     reverseLow: hasReverse ? num(cm?.['low-holo']) : null,
+    reverseAvg30: hasReverse ? num(cm?.['avg30-holo']) : null,
     updated: cm?.updated ?? null,
     idProduct: typeof cm?.idProduct === 'number' ? cm.idProduct : null,
   };

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addToStack, type NewStackEntry, type StackEntry, type StackPrice } from './scanStack';
-import { parseThreshold, sortByValue, sortStackCsv, sortTotals, sortVerdict } from './sortStack';
+import { addToStack, parseStack, setOwnPrice, setVariant, type NewStackEntry, type StackEntry, type StackPrice } from './scanStack';
+import { isPriceUnsure, parseThreshold, sortByValue, sortPrice, sortStackCsv, sortTotals, sortVerdict } from './sortStack';
 
-const price = (low: number | null, extra: Partial<StackPrice> = {}): StackPrice => ({
-  trend: low === null ? null : low * 2,
-  low,
-  avg30: null,
+// `avg30` zählt; „ab“ ist absichtlich viel niedriger, der Trend höher.
+const price = (avg30: number | null, extra: Partial<StackPrice> = {}): StackPrice => ({
+  trend: avg30 === null ? null : avg30 * 2,
+  low: avg30 === null ? null : 0.02,
+  avg30,
   reverseTrend: null,
   reverseLow: null,
   idProduct: null,
@@ -26,18 +27,18 @@ const build = (...cards: NewStackEntry[]): StackEntry[] =>
   cards.reduce<StackEntry[]>((s, c) => addToStack(s, c), []);
 
 describe('sortVerdict', () => {
-  it('trennt am „ab“-Preis; die Grenze selbst lohnt sich', () => {
+  it('trennt am 30-Tage-Schnitt, nicht an „ab“; die Grenze selbst lohnt sich', () => {
     expect(sortVerdict({ price: price(1), variant: 'normal' }, 1)).toBe('valuable');
     expect(sortVerdict({ price: price(0.99), variant: 'normal' }, 1)).toBe('bulk');
     expect(sortVerdict({ price: price(0.02), variant: 'normal' }, 1)).toBe('bulk');
   });
 
-  it('nimmt den Trend, wenn kein Angebot bekannt ist', () => {
+  it('nimmt den Trend, wenn kein Schnitt bekannt ist', () => {
     expect(sortVerdict({ price: { ...price(null), trend: 3 }, variant: 'normal' }, 1)).toBe('valuable');
   });
 
   it('nutzt beim Reverse Holo den Reverse-Preis', () => {
-    const p = price(0.1, { reverseTrend: 2, reverseLow: 1.5 });
+    const p = price(0.1, { reverseTrend: 0.5, reverseLow: 0.02, reverseAvg30: 1.5 });
     expect(sortVerdict({ price: p, variant: 'normal' }, 1)).toBe('bulk');
     expect(sortVerdict({ price: p, variant: 'reverse' }, 1)).toBe('valuable');
   });
@@ -45,6 +46,56 @@ describe('sortVerdict', () => {
   it('kennt „lädt noch“ und „ohne Preis“', () => {
     expect(sortVerdict({ price: undefined, variant: 'normal' }, 1)).toBe('loading');
     expect(sortVerdict({ price: null, variant: 'normal' }, 1)).toBe('unpriced');
+  });
+});
+
+describe('sortPrice', () => {
+  it('fällt von Schnitt auf Trend auf „ab“ zurück', () => {
+    const none = price(null);
+    expect(sortPrice({ price: price(0.58), variant: 'normal' })).toEqual({ value: 0.58, source: 'avg30' });
+    expect(sortPrice({ price: { ...none, trend: 0.4, low: 0.02 }, variant: 'normal' })).toEqual({ value: 0.4, source: 'trend' });
+    expect(sortPrice({ price: { ...none, low: 0.02 }, variant: 'normal' })).toEqual({ value: 0.02, source: 'low' });
+    expect(sortPrice({ price: none, variant: 'normal' })).toBeNull();
+  });
+
+  it('nimmt bei alten Stapeln ohne Reverse-Schnitt den Reverse-Trend', () => {
+    expect(sortPrice({ price: price(0.1, { reverseTrend: 2 }), variant: 'reverse' })).toEqual({ value: 2, source: 'trend' });
+  });
+
+  it('gibt dem eigenen Preis Vorrang, auch 0 € und ohne Cardmarket-Preis', () => {
+    expect(sortPrice({ price: price(3), variant: 'normal', ownPrice: 0 })).toEqual({ value: 0, source: 'own' });
+    expect(sortVerdict({ price: null, variant: 'normal', ownPrice: 2 }, 1)).toBe('valuable');
+    expect(sortVerdict({ price: undefined, variant: 'normal', ownPrice: 2 }, 1)).toBe('valuable');
+  });
+});
+
+describe('isPriceUnsure', () => {
+  const unsure = (low: number, avg30: number, ownPrice?: number) =>
+    isPriceUnsure({ price: price(avg30, { low }), variant: 'normal', ownPrice });
+
+  it('meldet großen Abstand, aber nicht bei Centkarten', () => {
+    expect(unsure(0.02, 2.71)).toBe(true);
+    expect(unsure(0.02, 0.15)).toBe(false);
+    expect(unsure(1, 3)).toBe(false);
+  });
+
+  it('schweigt, sobald ein eigener Preis eingetragen ist', () => {
+    expect(unsure(0.02, 2.71, 1.5)).toBe(false);
+  });
+});
+
+describe('eigener Preis im Stapel', () => {
+  it('übersteht Speichern, Laden und ein weiteres Exemplar', () => {
+    const [e] = build(card('sv01-1', price(0.1)));
+    const saved = parseStack(JSON.parse(JSON.stringify(setOwnPrice([e], e.key, 1.5))));
+    expect(addToStack(saved, card('sv01-1', price(0.1)))[0]).toMatchObject({ ownPrice: 1.5, quantity: 2 });
+  });
+
+  it('lässt sich zurücknehmen und gilt nur für seine Fassung', () => {
+    const [e] = build(card('sv01-1', price(0.1)));
+    const own = setOwnPrice([e], e.key, 1.5);
+    expect(setOwnPrice(own, e.key, null)[0]).not.toHaveProperty('ownPrice');
+    expect(setVariant(own, e.key, 'reverse')[0]).not.toHaveProperty('ownPrice');
   });
 });
 
@@ -104,16 +155,16 @@ describe('sortStackCsv', () => {
   it('schreibt eine Excel-taugliche Liste, nach Wert sortiert', () => {
     const s = build(
       card('sv01-1', price(0.02), { quantity: 3 }),
-      card('sv01-2', price(1.5, { reverseTrend: 4, reverseLow: 2.25 }), { variant: 'reverse', name: 'Pikachu; "ex"' }),
+      card('sv01-2', price(1.5, { reverseTrend: 4, reverseLow: 0.1, reverseAvg30: 2.25 }), { variant: 'reverse', name: 'Pikachu; "ex"' }),
       card('sv01-3', null, { lang: 'ja' })
     );
     const csv = sortStackCsv(s, 1);
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv.slice(1).split('\r\n')).toEqual([
-      'Name;Set;Nummer;Sprache;Reverse Holo;Anzahl;Stückpreis ab (EUR);Summe (EUR);Einstufung',
-      '"Pikachu; ""ex""";Karmesin & Purpur;2;DE;ja;1;2,25;2,25;lohnt sich',
-      'Karte sv01-1;Karmesin & Purpur;1;DE;nein;3;0,02;0,06;Bulk',
-      'Karte sv01-3;Karmesin & Purpur;3;JP;nein;1;;;ohne Preis',
+      'Name;Set;Nummer;Sprache;Reverse Holo;Anzahl;Stückpreis (EUR);Summe (EUR);Einstufung;Preisart;ab (EUR)',
+      '"Pikachu; ""ex""";Karmesin & Purpur;2;DE;ja;1;2,25;2,25;lohnt sich;Ø 30 Tage;0,10',
+      'Karte sv01-1;Karmesin & Purpur;1;DE;nein;3;0,02;0,06;Bulk;Ø 30 Tage;0,02',
+      'Karte sv01-3;Karmesin & Purpur;3;JP;nein;1;;;ohne Preis;;',
       '',
     ]);
   });

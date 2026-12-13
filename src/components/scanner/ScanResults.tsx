@@ -4,6 +4,7 @@ import FallbackImage from '../catalog/FallbackImage';
 import { catalogCardImageSources, englishCardImageBase, fetchCard, formatEur, mapLimit, summarizePricing, type PriceSummary } from '../../services/tcgdex';
 import type { CatalogLang } from '../../types/models';
 import type { RankedCandidate } from '../../utils/cardScan';
+import { marketPrice, SORT_PRICE_LABEL } from '../../utils/sortStack';
 
 // Trefferliste des Kartenscanners (#169): ein sicherer Treffer groß und mit
 // Cardmarket-Preisen, weitere Kandidaten kleiner darunter. Ein Klick öffnet
@@ -25,7 +26,7 @@ interface ScanResultsProps {
   confident: boolean;
   lang: CatalogLang;
   reverse: boolean;
-  /** Sichten: Die Kartenansicht bietet kein Übernehmen an. */
+  /** Sichten: Marktpreis statt „ab“; die Kartenansicht bietet kein Übernehmen an. */
   viewOnly?: boolean;
   onOpen: (candidate: RankedCandidate) => void;
   /** Stapel-Modus (#171): Treffer in den Stapel legen. */
@@ -34,10 +35,13 @@ interface ScanResultsProps {
   inStack?: (candidate: RankedCandidate) => number;
 }
 
-// Beim Scannen zählt das günstigste Angebot („ab“); ohne Angebot der Trend.
+// Beim Sichten zählt der Marktpreis (30-Tage-Schnitt), wie im Sichten-Stapel.
+const marketOf = (price: PriceSummary, reverse: boolean) => marketPrice(price, reverse ? 'reverse' : 'normal')?.value ?? null;
+// Beim Sammeln zählt das günstigste Angebot („ab“); ohne Angebot der Trend.
 const lowOf = (price: PriceSummary, reverse: boolean) =>
   reverse && price.reverseTrend !== null ? (price.reverseLow ?? price.reverseTrend) : (price.low ?? price.trend);
-const priceOf = (price: PriceSummary | undefined, reverse: boolean) => (price ? lowOf(price, reverse) : undefined);
+const priceOf = (price: PriceSummary | undefined, reverse: boolean, market: boolean) =>
+  price ? (market ? marketOf : lowOf)(price, reverse) : undefined;
 
 const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, reverse, viewOnly = false, onOpen, onAddToStack, inStack }) => {
   const [prices, setPrices] = useState<Record<string, PriceSummary | null>>({});
@@ -134,7 +138,7 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
               {best.setName} · <span className="tabular-nums">{number(best)}</span>
             </div>
             {chips(best)}
-            <PriceBlock price={prices[best.cardId]} loaded={best.cardId in prices} reverse={reverse} />
+            <PriceBlock price={prices[best.cardId]} loaded={best.cardId in prices} reverse={reverse} market={viewOnly} />
             <div className="mt-2 text-xs text-pokemon-blue dark:text-blue-300">{viewOnly ? 'Details ansehen →' : 'Details und „In Sammlung übernehmen“ →'}</div>
           </div>
         </button>
@@ -151,7 +155,7 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
           )}
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {others.map((c) => {
-              const value = priceOf(prices[c.cardId] ?? undefined, reverse);
+              const value = priceOf(prices[c.cardId] ?? undefined, reverse, viewOnly);
               return (
                 <li key={c.cardId} className="relative">
                   <button
@@ -186,28 +190,35 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
   );
 };
 
-const PriceBlock: React.FC<{ price: PriceSummary | null | undefined; loaded: boolean; reverse: boolean }> = ({
+const PriceBlock: React.FC<{ price: PriceSummary | null | undefined; loaded: boolean; reverse: boolean; market: boolean }> = ({
   price,
   loaded,
   reverse,
+  market,
 }) => {
   if (!loaded) return <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Preis wird geladen …</p>;
   if (!price || (price.trend === null && price.low === null)) {
     return <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Kein Cardmarket-Preis bekannt.</p>;
   }
   const showReverse = reverse && price.reverseTrend !== null;
+  const suffix = showReverse ? ' (Reverse Holo)' : '';
+  const low = { label: 'ab', value: lowOf(price, reverse) };
+  const source = marketPrice(price, reverse ? 'reverse' : 'normal')?.source ?? 'avg30';
+  const [main, second] = market
+    ? [{ label: SORT_PRICE_LABEL[source], value: marketOf(price, reverse) }, low]
+    : [low, { label: 'Trend', value: showReverse ? price.reverseTrend : price.trend }];
   return (
     <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
       <div>
-        <dt className="text-xs text-gray-500 dark:text-gray-400">{showReverse ? 'ab (Reverse Holo)' : 'ab'}</dt>
+        <dt className="text-xs text-gray-500 dark:text-gray-400">{main.label}{suffix}</dt>
         <dd className="text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-          {formatEur(lowOf(price, reverse))}
+          {formatEur(main.value)}
         </dd>
       </div>
       <div>
-        <dt className="text-xs text-gray-500 dark:text-gray-400">Trend</dt>
+        <dt className="text-xs text-gray-500 dark:text-gray-400">{second.label}</dt>
         <dd className="text-xl tabular-nums text-gray-500 dark:text-gray-400">
-          {formatEur(showReverse ? price.reverseTrend : price.trend)}
+          {formatEur(second.value)}
         </dd>
       </div>
       {reverse && price.reverseTrend === null && (
