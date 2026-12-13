@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeftIcon, CheckIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, CheckIcon, HeartIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { HeartIcon as HeartSolidIcon } from '@heroicons/react/24/solid';
 import { useCollectionActions, useItemsData } from '../context/CollectionContext';
 import { toggleCatalogOwned, useCatalogOwned } from '../hooks/useCatalogOwned';
+import { useWishActions } from '../hooks/useWishActions';
+import { useWishlist } from '../hooks/useWishlist';
 import type { CatalogLang, CatalogVariant } from '../types/models';
 import {
   cardOwnership,
@@ -28,6 +31,7 @@ import {
   type SetDetail,
 } from '../services/tcgdex';
 import { inputClass, selectClass } from '../utils/formStyles';
+import { wishedVariants } from '../utils/wishlist';
 
 type SortKey = 'number' | 'price-desc' | 'price-asc' | 'name';
 type OwnedFilter = 'all' | 'owned' | 'missing';
@@ -61,6 +65,22 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
   const { calculateItemValue } = useCollectionActions();
   const checked = useCatalogOwned()[setKey];
   const linked = useMemo(() => linkedItemsByCard(items, setId, lang), [items, setId, lang]);
+  const wishlist = useWishlist();
+  const wishes = useWishActions();
+  // Herz im Raster: ein Klick wünscht die normale Fassung, ein zweiter nimmt alle Fassungen herunter.
+  const toggleWish = (card: CardBrief, wished: CatalogVariant[]) => {
+    const wish = {
+      cardId: card.id,
+      setId,
+      setName: set?.name ?? setId,
+      localId: card.localId,
+      name: card.name,
+      ...(card.image ? { image: card.image } : {}),
+      lang,
+    };
+    if (wished.length > 0) wishes.remove(wished.map((variant) => ({ ...wish, variant })));
+    else wishes.add({ ...wish, variant: 'normal' });
+  };
   const ownershipOf = (cardId: string) => cardOwnership(checked?.[cardId], linked[cardId]);
 
   // Set laden, danach die Kartendetails (Preise) nach und nach.
@@ -352,6 +372,8 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
             const own = ownershipOf(card.id);
             const has = own.variants.length > 0;
             const viaEntry = own.entryVariants.length > 0;
+            const wished = wishedVariants(wishlist, card.id, lang);
+            const Heart = wished.length > 0 ? HeartSolidIcon : HeartIcon;
             return (
               <div
                 key={card.id}
@@ -379,6 +401,21 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
                   } ${viaEntry ? 'cursor-default' : ''}`}
                 >
                   <CheckIcon className="h-4 w-4" strokeWidth={3} />
+                </button>
+                {/* Neben dem Haken, weil rechts oben das „EN“-Schild der Ersatzbilder sitzt. */}
+                <button
+                  type="button"
+                  onClick={() => toggleWish(card, wished)}
+                  aria-pressed={wished.length > 0}
+                  aria-label={wished.length > 0 ? `${card.name} von der Wunschliste nehmen` : `${card.name} auf die Wunschliste`}
+                  title={wished.length > 0 ? 'Auf der Wunschliste – Klick entfernt sie' : 'Auf die Wunschliste'}
+                  className={`absolute top-1 left-10 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 shadow focus:outline-none focus:ring-2 focus:ring-pokemon-blue ${
+                    wished.length > 0
+                      ? 'border-pink-500 bg-pink-500 text-white'
+                      : 'border-white/80 bg-black/40 text-white/80 hover:text-white'
+                  }`}
+                >
+                  <Heart className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 </button>
                 <button
                   type="button"

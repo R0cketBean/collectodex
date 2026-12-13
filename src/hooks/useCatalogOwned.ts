@@ -8,37 +8,39 @@ import { coerceOwnedMap, toggleOwned, type OwnedMap } from '../utils/catalogOwne
 import type { CatalogVariant } from '../types/models';
 
 let state: OwnedMap = {};
-let loadStarted = false;
+let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 const emit = () => listeners.forEach((l) => l());
 
-const load = () => {
-  if (loadStarted) return;
-  loadStarted = true;
-  void StorageService.getData<unknown>(StorageService.STORAGE_KEYS.CATALOG_OWNED).then((stored) => {
+const load = (): Promise<void> =>
+  (loading ??= StorageService.getData<unknown>(StorageService.STORAGE_KEYS.CATALOG_OWNED).then((stored) => {
     state = coerceOwnedMap(stored);
     emit();
-  });
-};
+  }));
 
 const persist = () =>
   void StorageService.setData(StorageService.STORAGE_KEYS.CATALOG_OWNED, state).catch(() => undefined);
 
 const subscribe = (listener: () => void) => {
-  load();
+  void load();
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 };
 
-/** Aktueller Stand, z. B. für das Backup. */
-export const getCatalogOwned = (): OwnedMap => state;
+const getCatalogOwned = (): OwnedMap => state;
+
+/** Geladener Stand, z. B. für das Backup (auch wenn der Katalog noch nicht offen war). */
+export const loadCatalogOwned = async (): Promise<OwnedMap> => {
+  await load();
+  return state;
+};
 
 /** Ersetzt alle Markierungen (Wiederherstellung aus einem Backup). */
 export const replaceCatalogOwned = (next: unknown) => {
-  loadStarted = true;
+  loading = Promise.resolve();
   state = coerceOwnedMap(next);
   persist();
   emit();

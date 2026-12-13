@@ -14,6 +14,7 @@ const ALLOWED_STORE_KEYS = Object.freeze([
   'collectodex_backup_settings',
   'collectodex_catalog_owned',
   'collectodex_catalog_settings',
+  'collectodex_wishlist',
 ]);
 
 const isAllowedStoreKey = (key) => typeof key === 'string' && ALLOWED_STORE_KEYS.includes(key);

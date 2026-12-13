@@ -16,7 +16,8 @@ export const STORAGE_KEYS = {
   VALUE_HISTORY: 'pokemon_collection_value_history',
   BACKUP_SETTINGS: 'collectodex_backup_settings',
   CATALOG_OWNED: 'collectodex_catalog_owned',
-  CATALOG_SETTINGS: 'collectodex_catalog_settings'
+  CATALOG_SETTINGS: 'collectodex_catalog_settings',
+  WISHLIST: 'collectodex_wishlist'
 };
 
 // Globale Update-Warteschlange - Verhindert konkurrierende Updates der gleichen Resource

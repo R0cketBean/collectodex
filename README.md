@@ -36,6 +36,7 @@ Rechner; nichts wird in eine Cloud hochgeladen.
 
 - 📦 **Flexible Kategorien** – Sealed, Gegradet, Einzelkarten oder eigene Kategorien mit frei definierbaren Attributen.
 - 🃏 **Kartenkatalog** – Sets auf Deutsch, Englisch und Japanisch durchblättern, vorhandene Karten abhaken und mit Bild in die Sammlung übernehmen.
+- 💖 **Wunschliste** – Karten im Katalog mit dem Herz merken, auf Wunsch mit Zielpreis; liegt der 30-Tage-Schnitt darunter, rückt die Karte nach oben.
 - 📷 **Kartenscanner** (Mac) – Karte vor die Kamera halten (gern das iPhone als Kamera) oder ein Foto ablegen; die Texterkennung von macOS liest Set-Code, Nummer und Namen und findet die Karte im Katalog. Die Bilder bleiben auf dem Rechner.
 - 💶 **Preis-Check** – eigene Werte mit dem Katalogpreis vergleichen und sehen, welche Preise fällig sind.
 - 📊 **Dashboard** – Gesamtwert, Gewinn/Verlust, Wertverteilung und Wertentwicklung auf einen Blick.
@@ -140,7 +141,7 @@ Alles liegt lokal im Electron-User-Data-Verzeichnis (macOS:
 
 | Ort | Inhalt |
 | --- | --- |
-| `collectodex-data.json` | Kategorien, Einträge, Wertverlauf, Katalog-Häkchen und Einstellungen. |
+| `collectodex-data.json` | Kategorien, Einträge, Wertverlauf, Katalog-Häkchen, Wunschliste und Einstellungen. |
 | `images/` | Fotos als einzelne Dateien samt Vorschaubildern. Verwaiste Dateien räumst du in den Einstellungen auf. |
 | `logs/collectodex.log` | Fehlerprotokoll; wird nie übertragen. |
 
