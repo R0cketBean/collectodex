@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDownTrayIcon, ExclamationTriangleIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import SortPriceField from './SortPriceField';
 import FallbackImage from '../catalog/FallbackImage';
 import { useFeedback } from '../../context/FeedbackContext';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
+import type { SortPriceBasis } from '../../utils/catalogSettings';
 import type { StackEntry } from '../../utils/scanStack';
 import {
   isPriceUnsure,
@@ -48,13 +50,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 export const SortVerdictBanner: React.FC<{
   entry: StackEntry | undefined;
   threshold: number;
+  basis: SortPriceBasis;
   /** Zusatz, wenn die Karte schon im Stapel lag (countNote). */
   note?: string | null;
   onOwnPrice: (key: string, price: number | null) => void;
   onCheckPrice: (entry: StackEntry) => void;
-}> = ({ entry, threshold, note, onOwnPrice, onCheckPrice }) => {
+}> = ({ entry, threshold, basis, note, onOwnPrice, onCheckPrice }) => {
   if (!entry) return null;
-  const verdict = sortVerdict(entry, threshold);
+  const verdict = sortVerdict(entry, threshold, basis);
   const tone =
     verdict === 'valuable'
       ? 'border-green-500 bg-green-600 text-white'
@@ -67,7 +70,7 @@ export const SortVerdictBanner: React.FC<{
         <span className="text-2xl font-bold uppercase tracking-wide">
           {verdict === 'valuable' ? 'Lohnt sich' : verdict === 'bulk' ? 'Bulk' : VERDICT_STYLE[verdict].label}
         </span>
-        <SortPriceField key={entry.key} entry={entry} size="large" onOwnPrice={onOwnPrice} />
+        <SortPriceField key={entry.key} entry={entry} basis={basis} size="large" onOwnPrice={onOwnPrice} />
       </div>
       <div className="mt-0.5 truncate text-sm opacity-90">
         {entry.name} · {entry.setName} · {entry.localId}
@@ -106,6 +109,7 @@ export const ScanNotice: React.FC<{ title: string; text: string; tone?: 'neutral
 interface SortStackProps {
   stack: StackEntry[];
   threshold: number;
+  basis: SortPriceBasis;
   onThreshold: (value: number) => void;
   onQuantity: (key: string, quantity: number) => void;
   onVariant: (key: string, variant: CatalogVariant) => void;
@@ -118,13 +122,13 @@ interface SortStackProps {
   onOpen: (entry: StackEntry) => void;
 }
 
-const SortStack: React.FC<SortStackProps> = ({ stack, threshold, onThreshold, onQuantity, onVariant, onOwnPrice, onCheckPrice, onRemove, onClear, onOpen }) => {
+const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onCheckPrice, onRemove, onClear, onOpen }) => {
   const { notify } = useFeedback();
   const [confirmClear, setConfirmClear] = useState(false);
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
   useEffect(() => setThresholdText(threshold.toFixed(2).replace('.', ',')), [threshold]);
-  const totals = sortTotals(stack, threshold);
-  const sorted = sortByValue(stack);
+  const totals = sortTotals(stack, threshold, basis);
+  const sorted = sortByValue(stack, basis);
 
   const commitThreshold = () => {
     const value = parseThreshold(thresholdText);
@@ -133,7 +137,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, onThreshold, on
   };
 
   const exportCsv = () => {
-    downloadText(sortStackCsv(stack, threshold), `CollectODex-Sichten-${today()}.csv`);
+    downloadText(sortStackCsv(stack, threshold, basis), `CollectODex-Sichten-${today()}.csv`);
     notify('Liste als CSV exportiert');
   };
 
@@ -181,8 +185,8 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, onThreshold, on
       ) : (
         <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
           {sorted.map((e) => {
-            const price = sortPrice(e)?.value ?? null;
-            const verdict = sortVerdict(e, threshold);
+            const price = sortPrice(e, basis)?.value ?? null;
+            const verdict = sortVerdict(e, threshold, basis);
             const style = VERDICT_STYLE[verdict];
             return (
               <li key={e.key} className={`flex items-center gap-3 py-2 pl-1 pr-4 ${verdict === 'bulk' ? 'opacity-70' : ''}`}>
@@ -269,7 +273,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, onThreshold, on
                   <span aria-hidden="true" className="w-6 flex-shrink-0" />
                 )}
                 <div className="w-24 flex-shrink-0 text-right tabular-nums text-gray-900 dark:text-gray-100">
-                  <SortPriceField entry={e} onOwnPrice={onOwnPrice} />
+                  <SortPriceField entry={e} basis={basis} onOwnPrice={onOwnPrice} />
                   {e.quantity > 1 && price !== null && (
                     <div className="text-xs text-gray-500 dark:text-gray-400">Summe {formatEur(price * e.quantity)}</div>
                   )}
@@ -323,9 +327,14 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, onThreshold, on
         </div>
       </div>
       <p className="px-4 pb-3 text-xs text-gray-500 dark:text-gray-400">
-        Sichten ändert deine Sammlung nicht. Preise: Cardmarket-Schnitt der letzten 30 Tage über alle Sprachen und
-        Zustände, klein darunter das günstigste Angebot („ab“). Klick auf einen Preis trägt einen eigenen ein; leer
-        gelassen gilt wieder der Schnitt. Die Grenze selbst zählt schon als „lohnt sich“.
+        Sichten ändert deine Sammlung nicht. Es zählt{' '}
+        {basis === 'low' ? 'das günstigste Cardmarket-Angebot („ab“)' : 'der Cardmarket-Schnitt der letzten 30 Tage'} über
+        alle Sprachen und Zustände (
+        <Link to="/settings" className="text-pokemon-blue hover:underline dark:text-blue-300">
+          ändern
+        </Link>
+        ), der andere Wert steht klein darunter. Klick auf einen Preis trägt einen eigenen ein; leer gelassen gilt
+        wieder der Cardmarket-Preis. Die Grenze selbst zählt schon als „lohnt sich“.
       </p>
     </section>
   );

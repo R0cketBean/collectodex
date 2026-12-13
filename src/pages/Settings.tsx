@@ -438,6 +438,23 @@ const Settings: React.FC = () => {
                 <option value={180}>180 Tagen</option>
               </select>
             </label>
+            <label className="block text-sm text-gray-700 dark:text-gray-200 sm:col-span-2">
+              Preis beim Sichten im Kartenscanner
+              <select
+                className={`${selectClass} mt-1`}
+                value={catalog.sortPriceBasis}
+                onChange={(e) =>
+                  updateCatalogSettings({ sortPriceBasis: e.target.value as CatalogSettings['sortPriceBasis'] })
+                }
+              >
+                <option value="avg30">Durchschnitt 30 Tage</option>
+                <option value="low">Günstigstes Angebot („ab“)</option>
+              </select>
+              <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                Der Durchschnitt liegt bei neuen Sets oft über den aktuellen Angeboten. „Ab“ ist das billigste Angebot
+                über alle Sprachen und Zustände, bei vielen Karten nur 2 Cent.
+              </span>
+            </label>
           </div>
           <h3 className="mt-6 text-sm font-medium text-gray-900 dark:text-gray-100">Filter für neue Cardmarket-Links</h3>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
