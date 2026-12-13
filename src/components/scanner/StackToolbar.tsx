@@ -43,7 +43,22 @@ const StackToolbar: React.FC<{
   sort: StackSort;
   onSort: (sort: StackSort) => void;
   priceOf: (e: StackEntry) => number | null;
-}> = ({ stack, shown, filter, onFilter, sort, onSort, priceOf }) => {
+  /** Abweichende Texte und Sortierungen, z. B. für die Wunschliste. */
+  searchLabel?: string;
+  sortKeys?: StackSortKey[];
+  scannedLabel?: string;
+}> = ({
+  stack,
+  shown,
+  filter,
+  onFilter,
+  sort,
+  onSort,
+  priceOf,
+  searchLabel = 'Im Stapel suchen',
+  sortKeys = Object.keys(SORT_LABEL) as StackSortKey[],
+  scannedLabel = SORT_LABEL.scanned,
+}) => {
   const options = stackOptions(stack, filter.lang);
   const set = (patch: Partial<StackFilter>) => onFilter({ ...filter, ...patch });
   const active = filter.query.trim() !== '' || filter.lang !== 'all' || filter.variant !== 'all' || filter.set !== 'all';
@@ -57,8 +72,8 @@ const StackToolbar: React.FC<{
         <input
           type="text"
           value={filter.query}
-          aria-label="Im Stapel suchen"
-          placeholder="Im Stapel suchen: Name, Set oder Nummer"
+          aria-label={searchLabel}
+          placeholder={`${searchLabel}: Name, Set oder Nummer`}
           onChange={(e) => set({ query: e.target.value })}
           onKeyDown={(e) => e.key === 'Escape' && set({ query: '' })}
           className={`${inputClass} py-1.5 pl-8 pr-8`}
@@ -123,7 +138,7 @@ const StackToolbar: React.FC<{
           <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
             <span className="whitespace-nowrap">Sortieren</span>
             <select
-              aria-label="Stapel sortieren nach"
+              aria-label="Sortieren nach"
               value={sort.key}
               onChange={(e) => {
                 const key = e.target.value as StackSortKey;
@@ -131,9 +146,9 @@ const StackToolbar: React.FC<{
               }}
               className={smallSelect}
             >
-              {(Object.keys(SORT_LABEL) as StackSortKey[]).map((key) => (
+              {sortKeys.map((key) => (
                 <option key={key} value={key}>
-                  {SORT_LABEL[key]}
+                  {key === 'scanned' ? scannedLabel : SORT_LABEL[key]}
                 </option>
               ))}
             </select>
@@ -159,7 +174,7 @@ const StackToolbar: React.FC<{
           <>
             {shown.length === 0
               ? 'Keine Karte passt zur Auswahl'
-              : `Auswahl: ${cards} ${cards === 1 ? 'Karte' : 'Karten'} (${shown.length} verschiedene) · ${formatEur(value)}`}{' '}
+              : `Auswahl: ${cards} ${cards === 1 ? 'Karte' : 'Karten'}${cards === shown.length ? '' : ` (${shown.length} verschiedene)`} · ${formatEur(value)}`}{' '}
             <button
               type="button"
               onClick={() => onFilter(NO_FILTER)}

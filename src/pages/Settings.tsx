@@ -10,7 +10,8 @@ import {
 import { getThemeChoice, setThemeChoice, ThemeChoice } from '../utils/theme';
 import { useCollectionActions } from '../context/CollectionContext';
 import { wrapBackup } from '../utils/backup';
-import { getCatalogOwned } from '../hooks/useCatalogOwned';
+import { loadCatalogOwned } from '../hooks/useCatalogOwned';
+import { loadWishlist } from '../hooks/useWishlist';
 import { inlineItemImages } from '../utils/imageStorage';
 import { updateCatalogSettings, useCatalogSettings } from '../hooks/useCatalogSettings';
 import type { CatalogSettings } from '../utils/catalogSettings';
@@ -168,7 +169,7 @@ const Settings: React.FC = () => {
     try {
       const data = exportData();
       const items = await inlineItemImages(data.items);
-      const json = JSON.stringify(wrapBackup({ ...data, items, catalogOwned: getCatalogOwned() }), null, 2);
+      const json = JSON.stringify(wrapBackup({ ...data, items, catalogOwned: await loadCatalogOwned(), wishlist: await loadWishlist() }), null, 2);
       const res = await api.writeBackup({ folder, json, keep: backup.keep });
       if (res.ok) {
         await persistBackup({ ...backup, folder, lastBackup: todayKey() });
