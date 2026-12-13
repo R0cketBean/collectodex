@@ -11,8 +11,8 @@ import { useCategoriesData, useCollectionActions } from '../context/CollectionCo
 import { useLoading } from '../context/LoadingContext';
 import { useFeedback } from '../context/FeedbackContext';
 import { wrapBackup, validateBackup } from '../utils/backup';
-import { loadCatalogOwned, replaceCatalogOwned } from '../hooks/useCatalogOwned';
-import { loadWishlist, replaceWishlist } from '../hooks/useWishlist';
+import type { StackEntry } from '../utils/scanStack';
+import { loadBackupExtras, restoreBackupExtras } from '../hooks/backupExtras';
 import { externalizeItemImages, inlineItemImages } from '../utils/imageStorage';
 import CardmarketImport from '../components/cardmarket/CardmarketImport';
 import { getPendingImport } from '../components/cardmarket/pendingImport';
@@ -109,7 +109,7 @@ const ImportExport: React.FC = () => {
         setPhase('Erstelle Datei...');
         // In eine versionierte Hülle verpacken, damit künftige
         // Formatänderungen migrierbar bleiben (#30).
-        const dataStr = JSON.stringify(wrapBackup({ ...data, items, catalogOwned: await loadCatalogOwned(), wishlist: await loadWishlist() }), null, 2);
+        const dataStr = JSON.stringify(wrapBackup({ ...data, items, ...(await loadBackupExtras()) }), null, 2);
         const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
         setPhase('Speichere...');
         downloadBlob(blob, 'collectodex-export.json');
@@ -229,6 +229,13 @@ const ImportExport: React.FC = () => {
             // Der Import ersetzt die aktuelle Sammlung vollständig —
             // vorher bestätigen lassen.
             hideLoading();
+            // Ein voller Stapel soll nicht unbemerkt durch einen älteren Stand ersetzt werden.
+            const current = await loadBackupExtras();
+            const cards = (stack: StackEntry[] = []) => stack.reduce((n, entry) => n + entry.quantity, 0);
+            const replacedStacks = [
+              { name: 'Sammel-Stapel', now: cards(current.scanStack), then: cards(validation.data.scanStack) },
+              { name: 'Sichten-Stapel', now: cards(current.sortStack), then: cards(validation.data.sortStack) },
+            ].filter((s) => s.now > 0 && s.then > 0);
             const confirmed = await confirm({
               title: 'Sammlung durch die Sicherung ersetzen?',
               message: (
@@ -237,6 +244,11 @@ const ImportExport: React.FC = () => {
                     Der Import ersetzt deine aktuelle Sammlung ({categories.length} Kategorien) durch die Sicherung (
                     {validation.data.categories.length} Kategorien, {validation.data.items.length} Einträge).
                   </p>
+                  {replacedStacks.map((s) => (
+                    <p key={s.name}>
+                      Auch der {s.name} im Kartenscanner wird ersetzt: jetzt {s.now} Karten, in der Sicherung {s.then}.
+                    </p>
+                  ))}
                   <p>Das lässt sich nicht rückgängig machen.</p>
                 </>
               ),
@@ -256,12 +268,13 @@ const ImportExport: React.FC = () => {
                 // Mitgelieferte Bilder wieder als Dateien ablegen (#120).
                 const items = await externalizeItemImages(validation.data.items);
                 importData({ ...validation.data, items });
-                // Ältere Sicherungen kennen keine Katalog-Markierungen: dann bleiben die vorhandenen.
-                if (validation.data.catalogOwned) replaceCatalogOwned(validation.data.catalogOwned);
-                if (validation.data.wishlist) replaceWishlist(validation.data.wishlist);
+                // Häkchen, Wunschliste, Stapel: Was die Sicherung nicht kennt, bleibt.
+                const complete = restoreBackupExtras(validation.data);
                 hideLoading();
                 setIsLoading(false);
-                setImportError(null);
+                setImportError(
+                  complete ? null : 'Die Sammlung ist importiert, aber der Stapel des Kartenscanners ließ sich nicht speichern.'
+                );
                 setImportSuccess("Die Sammlung wurde erfolgreich importiert.");
                 setTimeout(() => setImportSuccess(null), 3000);
               } catch (importError) {
@@ -335,7 +348,7 @@ const ImportExport: React.FC = () => {
               <div className="bg-white dark:bg-gray-800 p-3 sm:p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
                 <h3 className="font-medium mb-2">JSON Export</h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                  Komplette Sicherung der Sammlung inklusive Bilder und Einstellungen.
+                  Komplette Sicherung der Sammlung inklusive Bilder, Wunschliste und Scanner-Stapel.
                 </p>
                 <button
                   onClick={handleJsonExport}

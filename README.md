@@ -45,7 +45,7 @@ Rechner; nichts wird in eine Cloud hochgeladen.
 - 🖼️ **Fotos & Kachelansicht** – Bilder liegen als Dateien neben der Datendatei, Listen gibt es als Tabelle oder Kacheln.
 - 🔎 **Globale Suche** – mit ⌘K bzw. Strg+K über alle Kategorien, dazu Filtern und Sortieren in jeder Liste.
 - ↩️ **Rückgängig** – Löschen und Massenbearbeitung lassen sich zurücknehmen.
-- 💾 **Import/Export & automatische Backups** – Excel-Export und tägliche Sicherungen in einen Ordner deiner Wahl.
+- 💾 **Import/Export & automatische Backups** – Excel-Export und tägliche Sicherungen in einen Ordner deiner Wahl, samt Wunschliste und Scanner-Stapel.
 - 🌗 **Dark Mode** – Hell, dunkel oder dem System folgend.
 - 🔄 **Auto-Update** – meldet neue Versionen und installiert sie auf Klick.
 - 🩺 **Fehlerprotokoll** – bleibt auf deinem Rechner und lässt sich bei Problemen exportieren.

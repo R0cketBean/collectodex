@@ -10,8 +10,7 @@ import {
 import { getThemeChoice, setThemeChoice, ThemeChoice } from '../utils/theme';
 import { useCollectionActions } from '../context/CollectionContext';
 import { wrapBackup } from '../utils/backup';
-import { loadCatalogOwned } from '../hooks/useCatalogOwned';
-import { loadWishlist } from '../hooks/useWishlist';
+import { loadBackupExtras } from '../hooks/backupExtras';
 import { inlineItemImages } from '../utils/imageStorage';
 import { updateCatalogSettings, useCatalogSettings } from '../hooks/useCatalogSettings';
 import type { CatalogSettings } from '../utils/catalogSettings';
@@ -169,7 +168,7 @@ const Settings: React.FC = () => {
     try {
       const data = exportData();
       const items = await inlineItemImages(data.items);
-      const json = JSON.stringify(wrapBackup({ ...data, items, catalogOwned: await loadCatalogOwned(), wishlist: await loadWishlist() }), null, 2);
+      const json = JSON.stringify(wrapBackup({ ...data, items, ...(await loadBackupExtras()) }), null, 2);
       const res = await api.writeBackup({ folder, json, keep: backup.keep });
       if (res.ok) {
         await persistBackup({ ...backup, folder, lastBackup: todayKey() });
@@ -287,7 +286,7 @@ const Settings: React.FC = () => {
         <div className="px-4 py-5 sm:p-6">
           <h2 className="text-base sm:text-lg font-medium text-gray-900 dark:text-gray-100">Backups</h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Sichert deine Sammlung als vollständige JSON-Datei (inkl. Bilder). Automatisch beim
+            Sichert deine Sammlung als vollständige JSON-Datei (inkl. Bilder, Wunschliste und Scanner-Stapel). Automatisch beim
             App-Start, höchstens einmal pro Tag; ältere Sicherungen werden automatisch gelöscht.
           </p>
 
