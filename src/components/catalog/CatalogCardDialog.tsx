@@ -95,7 +95,7 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
   // Direkt zum Produkt, gefiltert wie die Links neuer Einträge.
   const cardmarketUrl =
     price?.idProduct != null
-      ? cardmarketProductUrl(price.idProduct, card.name, buildCardmarketFilter(settings, lang, strictLanguage))
+      ? cardmarketProductUrl(price.idProduct, card.name, buildCardmarketFilter(settings, lang, strictLanguage, initialVariant))
       : undefined;
 
   const wishOf = (variant: CatalogVariant): NewWish => ({

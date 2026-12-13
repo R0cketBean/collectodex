@@ -232,7 +232,7 @@ const Scanner: React.FC = () => {
 
   // Sichten: Cardmarket-Seite der Karte, immer nach ihrer Sprache gefiltert.
   const checkPrice = (e: StackEntry) =>
-    openExternal(cardmarketProductUrl(e.price?.idProduct, e.name, buildCardmarketFilter(catalogSettings, e.lang, true)));
+    openExternal(cardmarketProductUrl(e.price?.idProduct, e.name, buildCardmarketFilter(catalogSettings, e.lang, true, e.variant)));
 
   const variantNow = (): CatalogVariant => (reverseRef.current ? 'reverse' : 'normal');
   const countInStack = (c: RankedCandidate) =>

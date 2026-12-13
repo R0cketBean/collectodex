@@ -9,9 +9,10 @@ const mocks = vi.hoisted(() => ({ open: vi.fn(), settings: {} as unknown }));
 vi.mock('../../utils/openExternal', () => ({ openExternal: mocks.open }));
 vi.mock('../../hooks/useCatalogSettings', () => ({ useCatalogSettings: () => mocks.settings }));
 
-const entry: Pick<StackEntry, 'name' | 'lang' | 'price'> = {
+const entry: Pick<StackEntry, 'name' | 'lang' | 'variant' | 'price'> = {
   name: 'Palkia',
   lang: 'de',
+  variant: 'normal',
   price: { trend: 0.1, low: 0.02, avg30: 0.18, reverseTrend: null, reverseLow: null, idProduct: 740000 },
 };
 
@@ -39,6 +40,10 @@ describe('StackCardmarketLink', () => {
     expect(ja.get('language')).toBe('7');
     expect(ja.has('sellerCountry')).toBe(false);
     expect(ja.has('minCondition')).toBe(false);
+  });
+
+  it('zeigt bei Reverse Holo nur solche Angebote', () => {
+    expect(opened({ ...entry, variant: 'reverse' }).searchParams.get('isReverseHolo')).toBe('Y');
   });
 
   it('sucht nach dem Namen, solange die Produktnummer fehlt', () => {

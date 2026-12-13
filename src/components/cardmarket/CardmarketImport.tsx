@@ -199,7 +199,7 @@ const CardmarketImport: React.FC = () => {
     const price = detail ? summarizePricing(detail) : null;
     // Japanische Karten kennen im Katalog keine Reverse-Fassung.
     const variant = lineIsReverse(row.line) && hit.lang !== 'ja' ? 'reverse' : 'normal';
-    const filter = [buildCardmarketFilter(settings, hit.lang, true), row.line.flags?.firstEdition ? 'isFirstEd=Y' : '']
+    const filter = [buildCardmarketFilter(settings, hit.lang, true, variant), row.line.flags?.firstEdition ? 'isFirstEd=Y' : '']
       .filter(Boolean)
       .join('&');
     const image = await firstLoadableImage(
