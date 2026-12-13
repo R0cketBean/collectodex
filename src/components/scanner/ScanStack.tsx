@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import FallbackImage from '../catalog/FallbackImage';
+import StackCardmarketLink from './StackCardmarketLink';
 import StackToolbar from './StackToolbar';
 import { useCategoriesData } from '../../context/CollectionContext';
 import { useFeedback } from '../../context/FeedbackContext';
@@ -138,6 +139,7 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
                   {LANG_LABEL[e.lang]} · {e.setName} · {e.localId}
                 </div>
               </div>
+              <StackCardmarketLink entry={e} />
               {/* Reverse Holo erkennt der Scanner nicht – hier jederzeit umschaltbar. */}
               <button
                 type="button"
