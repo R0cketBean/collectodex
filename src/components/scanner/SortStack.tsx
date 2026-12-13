@@ -4,7 +4,9 @@ import { ArrowDownTrayIcon, ExclamationTriangleIcon, MinusIcon, PlusIcon, TrashI
 import SortPriceField from './SortPriceField';
 import SortStackImport from './SortStackImport';
 import FallbackImage from '../catalog/FallbackImage';
+import StackToolbar from './StackToolbar';
 import { useFeedback } from '../../context/FeedbackContext';
+import { useStackView } from '../../hooks/useStackView';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
 import type { SortPriceBasis } from '../../utils/catalogSettings';
@@ -12,7 +14,6 @@ import type { StackEntry } from '../../utils/scanStack';
 import {
   isPriceUnsure,
   parseThreshold,
-  sortByValue,
   sortPrice,
   sortStackCsv,
   sortTotals,
@@ -133,7 +134,8 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
   useEffect(() => setThresholdText(threshold.toFixed(2).replace('.', ',')), [threshold]);
   const totals = sortTotals(stack, threshold, basis);
-  const sorted = sortByValue(stack, basis);
+  const priceOf = (e: StackEntry) => sortPrice(e, basis)?.value ?? null;
+  const view = useStackView(stack, priceOf, 'collectodex_scanner_sort_stack_order', { key: 'price', direction: 'desc' });
 
   const commitThreshold = () => {
     const value = parseThreshold(thresholdText);
@@ -195,9 +197,19 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
           Noch nichts gesichtet. Sichere Treffer landen automatisch hier, andere Treffer mit „Zum Stapel“.
         </p>
       ) : (
+        <>
+        <StackToolbar
+          stack={stack}
+          shown={view.shown}
+          filter={view.filter}
+          onFilter={view.setFilter}
+          sort={view.sort}
+          onSort={view.setSort}
+          priceOf={priceOf}
+        />
         <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-          {sorted.map((e) => {
-            const price = sortPrice(e, basis)?.value ?? null;
+          {view.shown.map((e) => {
+            const price = priceOf(e);
             const verdict = sortVerdict(e, threshold, basis);
             const style = VERDICT_STYLE[verdict];
             return (
@@ -302,6 +314,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
             );
           })}
         </ul>
+        </>
       )}
 
       <SortStackImport stackCards={totals.valuable.cards + totals.bulk.cards + totals.unpriced} onImport={importCsv}>

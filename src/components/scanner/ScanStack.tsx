@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import FallbackImage from '../catalog/FallbackImage';
+import StackToolbar from './StackToolbar';
 import { useCategoriesData } from '../../context/CollectionContext';
 import { useFeedback } from '../../context/FeedbackContext';
+import { useStackView } from '../../hooks/useStackView';
 import { useAddCatalogCard } from '../../hooks/useAddCatalogCard';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
@@ -22,6 +24,7 @@ interface ScanStackProps {
   onOpen: (entry: StackEntry) => void;
 }
 
+const unitPriceOf = (e: StackEntry) => unitPrice(e);
 const LANG_LABEL = { de: 'DE', en: 'EN', ja: 'JP' } as const;
 
 const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onRemove, onRemoveMany, onClear, onOpen }) => {
@@ -34,6 +37,7 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const totals = stackTotals(stack);
+  const view = useStackView(stack, unitPriceOf, 'collectodex_scanner_stack_order', { key: 'scanned', direction: 'desc' });
   const target = targets.find((c) => c.id === targetId);
 
   const addAll = async () => {
@@ -93,8 +97,17 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
         </div>
       </div>
 
+      <StackToolbar
+        stack={stack}
+        shown={view.shown}
+        filter={view.filter}
+        onFilter={view.setFilter}
+        sort={view.sort}
+        onSort={view.setSort}
+        priceOf={unitPriceOf}
+      />
       <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-        {stack.map((e) => {
+        {view.shown.map((e) => {
           const price = unitPrice(e);
           return (
             <li key={e.key} className="flex items-center gap-3 px-4 py-2">
