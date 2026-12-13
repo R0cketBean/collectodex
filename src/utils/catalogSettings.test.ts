@@ -43,6 +43,15 @@ describe('buildCardmarketFilter', () => {
   });
 });
 
+describe('Reverse Holo im Link', () => {
+  it('filtert nur Reverse-Karten, nicht normale und nicht japanische', () => {
+    const base = 'sellerCountry=7&language=3&minCondition=2';
+    expect(buildCardmarketFilter(DEFAULT_CATALOG_SETTINGS, 'de', true, 'reverse')).toBe(`${base}&isReverseHolo=Y`);
+    expect(buildCardmarketFilter(DEFAULT_CATALOG_SETTINGS, 'de', true, 'normal')).toBe(base);
+    expect(buildCardmarketFilter(DEFAULT_CATALOG_SETTINGS, 'ja', true, 'reverse')).not.toContain('isReverseHolo');
+  });
+});
+
 describe('Sprache der Karte im Link', () => {
   it('überstimmt die eingestellte Sprache für englische und japanische Karten', () => {
     expect(buildCardmarketFilter(DEFAULT_CATALOG_SETTINGS, 'ja')).toBe('sellerCountry=7&language=7&minCondition=2');

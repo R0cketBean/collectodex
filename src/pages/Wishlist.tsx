@@ -278,7 +278,7 @@ const Wishlist: React.FC = () => {
                       type="button"
                       onClick={() =>
                         openExternal(
-                          cardmarketProductUrl(summary?.idProduct, wish.name, buildCardmarketFilter(settings, wish.lang, true))
+                          cardmarketProductUrl(summary?.idProduct, wish.name, buildCardmarketFilter(settings, wish.lang, true, wish.variant))
                         )
                       }
                       aria-label={`${wish.name} auf Cardmarket öffnen`}

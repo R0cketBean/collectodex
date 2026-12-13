@@ -55,7 +55,7 @@ export const useAddCatalogCard = () => {
         productUrl: cardmarketProductUrl(
           price?.idProduct,
           card.name,
-          buildCardmarketFilter(settings, lang, input.strictLanguage)
+          buildCardmarketFilter(settings, lang, input.strictLanguage, variant)
         ),
         quantity: input.quantity,
       });
