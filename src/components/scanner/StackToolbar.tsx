@@ -24,6 +24,7 @@ const SORT_LABEL: Record<StackSortKey, string> = {
   language: 'Sprache',
   quantity: 'Anzahl',
   scanned: 'Zuletzt gescannt',
+  meta: 'Meta',
 };
 const DIRECTION_LABEL: Record<StackSortKey, { asc: string; desc: string }> = {
   price: { asc: 'günstigste zuerst', desc: 'teuerste zuerst' },
@@ -32,7 +33,9 @@ const DIRECTION_LABEL: Record<StackSortKey, { asc: string; desc: string }> = {
   language: { asc: 'DE, EN, JP', desc: 'JP, EN, DE' },
   quantity: { asc: 'wenigste zuerst', desc: 'meiste zuerst' },
   scanned: { asc: 'älteste zuerst', desc: 'neueste zuerst' },
+  meta: { asc: 'wenig gespielte zuerst', desc: 'meistgespielte zuerst' },
 };
+const BASE_SORT_KEYS = (Object.keys(SORT_LABEL) as StackSortKey[]).filter((key) => key !== 'meta');
 const smallSelect = `${selectClass} w-auto max-w-[14rem] py-1 text-sm`;
 
 const StackToolbar: React.FC<{
@@ -47,6 +50,8 @@ const StackToolbar: React.FC<{
   searchLabel?: string;
   sortKeys?: StackSortKey[];
   scannedLabel?: string;
+  /** Anzahl Zeilen mit Meta-Hinweis; erst damit gibt es Filter und Sortierung danach. */
+  metaCount?: number;
 }> = ({
   stack,
   shown,
@@ -56,12 +61,15 @@ const StackToolbar: React.FC<{
   onSort,
   priceOf,
   searchLabel = 'Im Stapel suchen',
-  sortKeys = Object.keys(SORT_LABEL) as StackSortKey[],
+  sortKeys = BASE_SORT_KEYS,
   scannedLabel = SORT_LABEL.scanned,
+  metaCount = 0,
 }) => {
+  // Eine gespeicherte Meta-Sortierung bleibt wählbar, auch solange die Daten laden.
+  const keys: StackSortKey[] = metaCount > 0 || sort.key === 'meta' ? [...sortKeys, 'meta'] : sortKeys;
   const options = stackOptions(stack, filter.lang);
   const set = (patch: Partial<StackFilter>) => onFilter({ ...filter, ...patch });
-  const active = filter.query.trim() !== '' || filter.lang !== 'all' || filter.variant !== 'all' || filter.set !== 'all';
+  const active = filter.query.trim() !== '' || filter.lang !== 'all' || filter.variant !== 'all' || filter.set !== 'all' || filter.meta;
   const cards = shown.reduce((n, e) => n + e.quantity, 0);
   const value = shown.reduce((n, e) => n + (priceOf(e) ?? 0) * e.quantity, 0);
   const direction = DIRECTION_LABEL[sort.key][sort.direction];
@@ -134,6 +142,12 @@ const StackToolbar: React.FC<{
             <option value="reverse">Nur Reverse Holo</option>
           </select>
         ) : null}
+        {metaCount > 0 && (
+          <label className="flex items-center gap-1.5 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+            <input type="checkbox" checked={filter.meta} onChange={(e) => set({ meta: e.target.checked })} className="rounded" />
+            Nur Meta
+          </label>
+        )}
         <div className="ml-auto flex items-center gap-1">
           <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
             <span className="whitespace-nowrap">Sortieren</span>
@@ -146,7 +160,7 @@ const StackToolbar: React.FC<{
               }}
               className={smallSelect}
             >
-              {sortKeys.map((key) => (
+              {keys.map((key) => (
                 <option key={key} value={key}>
                   {key === 'scanned' ? scannedLabel : SORT_LABEL[key]}
                 </option>

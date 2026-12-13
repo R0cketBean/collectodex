@@ -5,6 +5,7 @@ import LiveCamera, { type CameraShot } from '../components/scanner/LiveCamera';
 import ScanResults from '../components/scanner/ScanResults';
 import ScanStack from '../components/scanner/ScanStack';
 import SortStack, { ScanNotice, SortVerdictBanner } from '../components/scanner/SortStack';
+import { useMetaUsage } from '../hooks/useMetaUsage';
 import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
 import { countNote, stackKey, stackTotals, type CountKind, type NewStackEntry, type StackEntry } from '../utils/scanStack';
 import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
@@ -162,6 +163,7 @@ const Scanner: React.FC = () => {
   const sortStack = sortApi.stack;
   const catalogSettings = useCatalogSettings();
   const [purpose, setPurposeState] = useState<Purpose>(readPurpose);
+  const metaUsage = useMetaUsage(sortStack, purpose === 'sort');
   const purposeRef = useRef(purpose);
   purposeRef.current = purpose;
   const [threshold, setThresholdState] = useState(readThreshold);
@@ -655,7 +657,7 @@ const Scanner: React.FC = () => {
                       }
                     />
                   ) : purpose === 'sort' && lastSorted ? (
-                    <SortVerdictBanner entry={lastSorted} threshold={threshold} basis={catalogSettings.sortPriceBasis} note={countedNote} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
+                    <SortVerdictBanner entry={lastSorted} threshold={threshold} basis={catalogSettings.sortPriceBasis} note={countedNote} metaUse={metaUsage.metaOf(lastSorted)} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
                   ) : purpose === 'collect' && count && countedNote ? (
                     <ScanNotice tone="neutral" title={count.name} text={countedNote} />
                   ) : (
@@ -812,6 +814,7 @@ const Scanner: React.FC = () => {
               stack={sortStack}
               threshold={threshold}
               basis={catalogSettings.sortPriceBasis}
+              usage={metaUsage}
               onThreshold={setThreshold}
               onQuantity={sortApi.setQuantity}
               onVariant={sortApi.setVariant}

@@ -3,7 +3,8 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // Content-Security-Policy der fertigen App (#133): Skripte nur aus dem eigenen
-// Paket, Netzwerk nur zu den beiden Bildquellen und zur Katalog-API.
+// Paket, Netzwerk nur zu den beiden Bildquellen, zur Katalog-API und
+// zu den Turnier-Decklisten (Limitless).
 // `cdx-image:` ist die eigene Bildablage (public/imageStore.js), `data:` und
 // `blob:` braucht die Bildverkleinerung bzw. der Export. Inline-Stile setzt
 // React selbst (style-Attribute). Nur im Build: Der Entwicklungsserver lädt
@@ -13,7 +14,7 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: cdx-image: https://assets.tcgdex.net https://images.pokemontcg.io",
-  "connect-src 'self' data: blob: cdx-image: https://api.tcgdex.net",
+  "connect-src 'self' data: blob: cdx-image: https://api.tcgdex.net https://play.limitlesstcg.com",
   "font-src 'self' data:",
   "object-src 'none'",
   "frame-src 'none'",

@@ -125,6 +125,7 @@ Die Artefakte landen unter `dist/`. Signierte Release-Builds erzeugt der
 | `src/pages/` | Dashboard, Sammlungslisten, Kartenkatalog, Preis-Check, Statistik, Kategorieverwaltung, Import/Export, Einstellungen. |
 | `src/services/StorageService.ts` | Persistenz-Abstraktion (Electron-Store ↔ `localStorage`-Fallback). |
 | `native/card-ocr/` | Swift-Hilfsprogramm des Kartenscanners (Apple Vision); gebaut mit `npm run build:native`. |
+| `src/services/limitless.ts` | Turnier-Decklisten für den Meta-Hinweis beim Sichten. |
 | `src/services/tcgdex.ts` | Kartenkatalog und Katalogpreise über die TCGdex-API. |
 | `public/electron.js`, `public/preload.js` | Electron-Hauptprozess und Preload. |
 | `public/security.js` | Regeln für das Fenster: erlaubte Speicherschlüssel, nur `https:`-Links, keine fremde Navigation. |
@@ -146,7 +147,8 @@ Alles liegt lokal im Electron-User-Data-Verzeichnis (macOS:
 | `logs/collectodex.log` | Fehlerprotokoll; wird nie übertragen. |
 
 Ins Netz geht die App nur für den Kartenkatalog (TCGdex), Katalogbilder
-(TCGdex, pokemontcg.io) und die Update-Prüfung (GitHub). Im Browser dient
+(TCGdex, pokemontcg.io), Turnier-Decklisten beim Sichten (Limitless) und die
+Update-Prüfung (GitHub). Im Browser dient
 `localStorage` als Fallback.
 
 ## Roadmap

@@ -124,6 +124,7 @@ the [release workflow](.github/workflows/release.yml) when a `v*` tag is pushed.
 | `src/pages/` | Dashboard, collection lists, card catalogue, price check, statistics, category management, import/export, settings. |
 | `src/services/StorageService.ts` | Persistence abstraction (Electron store ↔ `localStorage` fallback). |
 | `native/card-ocr/` | Swift helper for the card scanner (Apple Vision); built with `npm run build:native`. |
+| `src/services/limitless.ts` | Tournament decklists for the meta hint while sorting. |
 | `src/services/tcgdex.ts` | Card catalogue and catalogue prices via the TCGdex API. |
 | `public/electron.js`, `public/preload.js` | Electron main process and preload. |
 | `public/security.js` | Rules for the window: allowed storage keys, `https:` links only, no foreign navigation. |
@@ -145,7 +146,8 @@ Everything is stored locally in the Electron user-data directory (macOS:
 | `logs/collectodex.log` | Error log; never transmitted. |
 
 The app only goes online for the card catalogue (TCGdex), catalogue images
-(TCGdex, pokemontcg.io) and the update check (GitHub). In the browser,
+(TCGdex, pokemontcg.io), tournament decklists while sorting (Limitless) and the
+update check (GitHub). In the browser,
 `localStorage` is used as a fallback.
 
 ## Roadmap

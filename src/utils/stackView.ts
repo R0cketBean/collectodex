@@ -6,7 +6,7 @@ import type { CatalogLang, CatalogVariant } from '../types/models';
 import type { StackEntry } from './scanStack';
 import { searchStack } from './stackSearch';
 
-export type StackSortKey = 'scanned' | 'price' | 'set' | 'name' | 'language' | 'quantity';
+export type StackSortKey = 'scanned' | 'price' | 'set' | 'name' | 'language' | 'quantity' | 'meta';
 export type SortDirection = 'asc' | 'desc';
 
 export interface StackSort {
@@ -20,15 +20,22 @@ export interface StackFilter {
   variant: CatalogVariant | 'all';
   /** `stackSetKey` des Sets oder „all“. */
   set: string;
+  /** Nur Karten, die in Turnierdecks gespielt werden. */
+  meta: boolean;
 }
 
-export const NO_FILTER: StackFilter = { query: '', lang: 'all', variant: 'all', set: 'all' };
+/** Anteil an den Turnierdecks; `null` ohne Meta-Hinweis. */
+export type ShareOf = (e: StackEntry) => number | null;
+const noShare: ShareOf = () => null;
+
+export const NO_FILTER: StackFilter = { query: '', lang: 'all', variant: 'all', set: 'all', meta: false };
 
 /** Richtung, mit der eine Sortierung sinnvoll beginnt: Preis und Anzahl hoch, Text von A an. */
 export const DEFAULT_DIRECTION: Record<StackSortKey, SortDirection> = {
   scanned: 'desc',
   price: 'desc',
   quantity: 'desc',
+  meta: 'desc',
   set: 'asc',
   name: 'asc',
   language: 'asc',
@@ -61,7 +68,7 @@ export const stackOptions = (stack: StackEntry[], lang: StackFilter['lang'] = 'a
 };
 
 /** Filter, die ins Leere zeigen (letzte Karte eines Sets entfernt), gelten als „alle“. */
-export const effectiveFilter = (stack: StackEntry[], filter: StackFilter): StackFilter => {
+export const effectiveFilter = (stack: StackEntry[], filter: StackFilter, shareOf: ShareOf = noShare): StackFilter => {
   const lang = filter.lang !== 'all' && stack.some((e) => e.lang === filter.lang) ? filter.lang : 'all';
   const options = stackOptions(stack, lang);
   return {
@@ -69,26 +76,29 @@ export const effectiveFilter = (stack: StackEntry[], filter: StackFilter): Stack
     lang,
     variant: filter.variant !== 'all' && options.variants.includes(filter.variant) ? filter.variant : 'all',
     set: options.sets.some((s) => s.key === filter.set) ? filter.set : 'all',
+    meta: filter.meta && stack.some((e) => shareOf(e) !== null),
   };
 };
 
-export const filterStack = (stack: StackEntry[], filter: StackFilter): StackEntry[] =>
+export const filterStack = (stack: StackEntry[], filter: StackFilter, shareOf: ShareOf = noShare): StackEntry[] =>
   searchStack(stack, filter.query).filter(
     (e) =>
       (filter.lang === 'all' || e.lang === filter.lang) &&
       (filter.variant === 'all' || e.variant === filter.variant) &&
-      (filter.set === 'all' || stackSetKey(e) === filter.set)
+      (filter.set === 'all' || stackSetKey(e) === filter.set) &&
+      (!filter.meta || shareOf(e) !== null)
   );
 
 /**
  * Sortiert eine Kopie. Die Richtung gilt für das gewählte Merkmal; bei
  * Gleichstand folgen Set und Kartennummer immer aufsteigend. Karten ohne
- * Preis stehen in beiden Richtungen am Ende.
+ * Preis bzw. ohne Meta-Hinweis stehen in beiden Richtungen am Ende.
  */
 export const sortStack = (
   stack: StackEntry[],
   sort: StackSort,
-  priceOf: (e: StackEntry) => number | null
+  priceOf: (e: StackEntry) => number | null,
+  shareOf: ShareOf = noShare
 ): StackEntry[] => {
   // Der Stapel selbst hat die zuletzt gescannte Karte vorn.
   if (sort.key === 'scanned') return sort.direction === 'desc' ? stack : [...stack].reverse();
@@ -98,8 +108,10 @@ export const sortStack = (
   const byNumber = (a: StackEntry, b: StackEntry) => text.compare(a.localId, b.localId) || text.compare(a.variant, b.variant);
   const compare = (a: StackEntry, b: StackEntry): number => {
     switch (sort.key) {
-      case 'price': {
-        const [x, y] = [priceOf(a), priceOf(b)];
+      case 'price':
+      case 'meta': {
+        const valueOf = sort.key === 'meta' ? shareOf : priceOf;
+        const [x, y] = [valueOf(a), valueOf(b)];
         if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
         return sign * (x - y);
       }

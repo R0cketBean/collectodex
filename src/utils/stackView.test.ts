@@ -91,3 +91,22 @@ describe('parseSort', () => {
     for (const raw of [null, '', 'quatsch:asc', 'set:quer']) expect(parseSort(raw, fallback)).toBe(fallback);
   });
 });
+
+describe('Meta', () => {
+  const shareOf = (e: StackEntry) => ({ 'sv04-010': 0.03, 'sv01-002': 0.4 } as Record<string, number>)[e.cardId] ?? null;
+
+  it('zeigt auf Wunsch nur gespielte Karten', () => {
+    const filter = effectiveFilter(stack, { ...NO_FILTER, meta: true }, shareOf);
+    expect(filterStack(stack, filter, shareOf).map((e) => e.cardId).sort()).toEqual(['sv01-002', 'sv04-010']);
+  });
+
+  it('blendet ohne Meta-Daten nichts aus', () => {
+    expect(effectiveFilter(stack, { ...NO_FILTER, meta: true }).meta).toBe(false);
+  });
+
+  it('sortiert nach Anteil, Karten ohne Hinweis immer am Ende', () => {
+    const ids = (direction: SortDirection) => sortStack(stack, { key: 'meta', direction }, priceOf, shareOf).map((e) => e.cardId).slice(0, 2);
+    expect(ids('desc')).toEqual(['sv01-002', 'sv04-010']);
+    expect(ids('asc')).toEqual(['sv04-010', 'sv01-002']);
+  });
+});
