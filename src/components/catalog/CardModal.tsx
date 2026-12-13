@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import FallbackImage from './FallbackImage';
+import { openExternal } from '../../utils/openExternal';
 import type { CatalogLang, CatalogVariant, Category, CollectionItem } from '../../types/models';
 import type { CardOwnership } from '../../utils/catalogOwnership';
 import {
@@ -16,14 +17,6 @@ import { primaryButtonSmallClass, selectClass } from '../../utils/formStyles';
 
 // Detailansicht einer Katalogkarte: Bild, Cardmarket-Preise, Bestand und
 // „In Sammlung übernehmen“. Genutzt im Kartenkatalog und im Kartenscanner.
-
-const openExternal = (url: string) => {
-  if (window.electronAPI?.openExternalURL) {
-    void window.electronAPI.openExternalURL(url);
-  } else {
-    window.open(url, '_blank', 'noopener');
-  }
-};
 
 const PriceRow: React.FC<{ label: string; value: number | null }> = ({ label, value }) => (
   <div className="flex justify-between py-1.5 border-b border-gray-100 dark:border-gray-700 last:border-0">
@@ -132,6 +125,7 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
                 <PriceRow label="Ab (günstigstes Angebot)" value={price?.low ?? null} />
                 <PriceRow label="Ø 30 Tage" value={price?.avg30 ?? null} />
                 {hasReverse && price?.reverseTrend !== null && <PriceRow label="Reverse Holo – Trend" value={price?.reverseTrend ?? null} />}
+                {hasReverse && price?.reverseAvg30 != null && <PriceRow label="Reverse Holo – Ø 30 Tage" value={price.reverseAvg30} />}
                 {hasReverse && price?.reverseLow !== null && <PriceRow label="Reverse Holo – ab" value={price?.reverseLow ?? null} />}
               </dl>
             )}

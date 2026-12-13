@@ -2,19 +2,63 @@
 // welche Karten sich lohnen. Der Sichten-Stapel ändert die Sammlung nicht;
 // er nutzt dieselben Einträge und Preise wie der Stapel (scanStack), trennt
 // aber an einer einstellbaren Grenze in „lohnt sich“ und „Bulk“.
+// Anders als beim Sammeln zählt hier nicht das billigste Angebot („ab“, oft
+// 2 Cent für ein beschädigtes fremdsprachiges Exemplar), sondern was zuletzt
+// bezahlt wurde: der 30-Tage-Schnitt – oder ein selbst eingetragener Preis.
 // Reine Funktionen ohne React und Browser, damit sie testbar bleiben.
 
-import { unitPrice, type StackEntry } from './scanStack';
+import type { CatalogVariant } from '../types/models';
+import { unitPrice, type StackEntry, type StackPrice } from './scanStack';
 
-/** Vorgabe: ab 1,00 € („ab“-Preis) lohnt sich eine Karte. */
+/** Vorgabe: ab 1,00 € lohnt sich eine Karte. */
 export const DEFAULT_SORT_THRESHOLD = 1;
+
+/** Woher der Preis stammt. */
+export type SortPriceSource = 'own' | 'avg30' | 'trend' | 'low';
+
+export interface SortPrice {
+  value: number;
+  source: SortPriceSource;
+}
+
+type Priced = Pick<StackEntry, 'price' | 'variant' | 'ownPrice'>;
+
+/** Realistischer Marktpreis: Schnitt der letzten 30 Tage, sonst Trend, sonst günstigstes Angebot. */
+export const marketPrice = (price: StackPrice | null | undefined, variant: CatalogVariant): SortPrice | null => {
+  if (!price) return null;
+  // Ohne Reverse-Preis gilt der normale, wie im Sammel-Stapel (unitPrice).
+  const reverse = variant === 'reverse' && price.reverseTrend !== null;
+  const values: Array<[SortPriceSource, number | null | undefined]> = reverse
+    ? [['avg30', price.reverseAvg30], ['trend', price.reverseTrend]]
+    : [['avg30', price.avg30], ['trend', price.trend], ['low', price.low]];
+  for (const [source, value] of values) if (value != null) return { value, source };
+  return null;
+};
+
+/** Stückpreis beim Sichten; ein eigener Preis hat Vorrang. */
+export const sortPrice = (e: Priced): SortPrice | null =>
+  e.ownPrice !== undefined ? { value: e.ownPrice, source: 'own' } : marketPrice(e.price, e.variant);
+
+const sortValue = (e: Priced): number | null => sortPrice(e)?.value ?? null;
+
+// Ab hier lohnt ein Blick auf Cardmarket: mindestens 50 Cent und das Fünffache von „ab“.
+const GAP_MIN = 0.5;
+const GAP_FACTOR = 5;
+
+/** Günstigstes Angebot und Marktpreis liegen weit auseinander – besser selbst nachsehen. */
+export const isPriceUnsure = (e: Priced): boolean => {
+  const price = sortPrice(e);
+  if (!price || price.source === 'own') return false;
+  const low = unitPrice(e);
+  return low !== null && price.value >= GAP_MIN && price.value >= low * GAP_FACTOR;
+};
 
 export type SortVerdict = 'valuable' | 'bulk' | 'unpriced' | 'loading';
 
 /** Einstufung einer Karte; die Grenze selbst zählt schon als „lohnt sich“. */
-export const sortVerdict = (e: Pick<StackEntry, 'price' | 'variant'>, threshold: number): SortVerdict => {
-  if (e.price === undefined) return 'loading';
-  const price = unitPrice(e);
+export const sortVerdict = (e: Priced, threshold: number): SortVerdict => {
+  if (e.price === undefined && e.ownPrice === undefined) return 'loading';
+  const price = sortValue(e);
   if (price === null) return 'unpriced';
   return price >= threshold ? 'valuable' : 'bulk';
 };
@@ -22,7 +66,7 @@ export const sortVerdict = (e: Pick<StackEntry, 'price' | 'variant'>, threshold:
 /** Teuerste zuerst; Karten ohne Preis (oder noch ladend) ans Ende, dort in Scan-Reihenfolge. */
 export const sortByValue = (stack: StackEntry[]): StackEntry[] =>
   stack
-    .map((e, index) => ({ e, index, price: unitPrice(e) }))
+    .map((e, index) => ({ e, index, price: sortValue(e) }))
     .sort((a, b) => {
       if (a.price === null && b.price === null) return a.index - b.index;
       if (a.price === null) return 1;
@@ -51,7 +95,7 @@ export const sortTotals = (stack: StackEntry[], threshold: number): SortTotals =
       const verdict = sortVerdict(e, threshold);
       if (verdict !== 'valuable' && verdict !== 'bulk') return { ...t, unpriced: t.unpriced + e.quantity };
       const group = t[verdict];
-      const value = (unitPrice(e) ?? 0) * e.quantity;
+      const value = (sortValue(e) ?? 0) * e.quantity;
       return { ...t, [verdict]: { cards: group.cards + e.quantity, value: round(group.value + value) } };
     },
     { valuable: { cards: 0, value: 0 }, bulk: { cards: 0, value: 0 }, unpriced: 0 }
@@ -62,6 +106,13 @@ export const parseThreshold = (raw: string): number | null => {
   const cleaned = raw.replace(/€/g, '').replace(/\s/g, '').replace(',', '.');
   if (!/^\d+(\.\d+)?$/.test(cleaned)) return null;
   return round(Number(cleaned));
+};
+
+export const SORT_PRICE_LABEL: Record<SortPriceSource, string> = {
+  own: 'eigener Preis',
+  avg30: 'Ø 30 Tage',
+  trend: 'Trend',
+  low: 'ab',
 };
 
 const LANG_LABEL = { de: 'DE', en: 'EN', ja: 'JP' } as const;
@@ -78,12 +129,13 @@ const csvNumber = (v: number | null) => (v === null ? '' : v.toFixed(2).replace(
 
 /**
  * Sichten-Stapel als CSV, nach Wert sortiert. Mit BOM, damit Excel Umlaute
- * richtig liest. Preise: günstigstes Cardmarket-Angebot („ab“).
+ * richtig liest. „Preisart“ sagt, woher der Stückpreis stammt; „ab“ steht daneben.
  */
 export const sortStackCsv = (stack: StackEntry[], threshold: number): string => {
-  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Anzahl', 'Stückpreis ab (EUR)', 'Summe (EUR)', 'Einstufung'];
+  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)'];
   const rows = sortByValue(stack).map((e) => {
-    const price = unitPrice(e);
+    const source = sortPrice(e)?.source;
+    const price = sortValue(e);
     return [
       csvCell(e.name),
       csvCell(e.setName),
@@ -94,6 +146,8 @@ export const sortStackCsv = (stack: StackEntry[], threshold: number): string => 
       csvNumber(price),
       csvNumber(price === null ? null : round(price * e.quantity)),
       VERDICT_LABEL[sortVerdict(e, threshold)],
+      source ? SORT_PRICE_LABEL[source] : '',
+      csvNumber(unitPrice(e)),
     ].join(';');
   });
   return `\uFEFF${[header.join(';'), ...rows].join('\r\n')}\r\n`;

@@ -30,6 +30,10 @@ describe('summarizePricing', () => {
     expect(p).toMatchObject({ trend: 0.03, low: 0.02, reverseTrend: 0.16, reverseLow: 0.02, idProduct: 1 });
   });
 
+  it('liest den 30-Tage-Schnitt der Reverse-Fassung', () => {
+    expect(summarizePricing(withPricing({ avg30: 0.1, 'avg30-holo': 0.4 }))).toMatchObject({ avg30: 0.1, reverseAvg30: 0.4 });
+  });
+
   it('weist ohne Reverse-Fassung keinen Reverse-Preis aus', () => {
     const p = summarizePricing(withPricing({ trend: 353.78, 'trend-holo': 123.63 }, { holo: true, firstEdition: true }));
     expect(p.trend).toBe(353.78);

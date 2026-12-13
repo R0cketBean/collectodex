@@ -4,6 +4,7 @@ import type { CatalogLang, CatalogVariant } from '../types/models';
 import {
   addToStack,
   parseStack,
+  setOwnPrice,
   setPhoto,
   setPrice,
   setQuantity,
@@ -60,6 +61,7 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
           avg30: p.avg30,
           reverseTrend: ja ? null : p.reverseTrend,
           reverseLow: ja ? null : p.reverseLow,
+          reverseAvg30: ja ? null : p.reverseAvg30,
           idProduct: p.idProduct,
         };
         const known = price.trend !== null || price.low !== null;
@@ -95,6 +97,10 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
     setQuantity: useCallback((key: string, quantity: number) => setStack((s) => setQuantity(s, key, quantity)), []),
     setVariant: useCallback(
       (key: string, variant: CatalogVariant) => setStack((s) => setVariant(s, key, variant)),
+      []
+    ),
+    setOwnPrice: useCallback(
+      (key: string, ownPrice: number | null) => setStack((s) => setOwnPrice(s, key, ownPrice)),
       []
     ),
     setPhoto: useCallback(
