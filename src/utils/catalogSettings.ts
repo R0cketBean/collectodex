@@ -5,8 +5,13 @@ import type { CatalogLang, CatalogVariant } from '../types/models';
 /** Welcher Cardmarket-Preis als Vergleichs- und Startwert dient. */
 export type PriceBasis = 'trend' | 'avg30' | 'low';
 
+/** Welcher Preis beim Sichten zählt: was zuletzt bezahlt wurde oder das günstigste Angebot. */
+export type SortPriceBasis = 'avg30' | 'low';
+
 export interface CatalogSettings {
   priceBasis: PriceBasis;
+  /** Preis im Scanner-Modus „Sichten“. */
+  sortPriceBasis: SortPriceBasis;
   /** Filter für neu erzeugte Cardmarket-Links. */
   sellerCountry: 'de' | 'all';
   language: 'de' | 'en' | 'jp' | 'all';
@@ -25,6 +30,7 @@ export interface CatalogSettings {
 
 export const DEFAULT_CATALOG_SETTINGS: CatalogSettings = {
   priceBasis: 'trend',
+  sortPriceBasis: 'avg30',
   sellerCountry: 'de',
   language: 'de',
   minCondition: 'nm',
@@ -49,6 +55,7 @@ export const coerceCatalogSettings = (raw: unknown): CatalogSettings => {
   const days = Number(r.dueAfterDays);
   return {
     priceBasis: oneOf(r.priceBasis, ['trend', 'avg30', 'low'] as const, d.priceBasis),
+    sortPriceBasis: oneOf(r.sortPriceBasis, ['avg30', 'low'] as const, d.sortPriceBasis),
     sellerCountry: oneOf(r.sellerCountry, ['de', 'all'] as const, d.sellerCountry),
     language: oneOf(r.language, ['de', 'en', 'jp', 'all'] as const, d.language),
     minCondition: oneOf(r.minCondition, ['nm', 'ex', 'all'] as const, d.minCondition),

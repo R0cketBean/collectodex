@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { formatEur } from '../../services/tcgdex';
-import { unitPrice, type StackEntry } from '../../utils/scanStack';
-import { parseThreshold, SORT_PRICE_LABEL, sortPrice } from '../../utils/sortStack';
+import type { StackEntry } from '../../utils/scanStack';
+import type { SortPriceBasis } from '../../utils/catalogSettings';
+import { basisPrice, otherBasis, parseThreshold, SORT_PRICE_LABEL, sortPrice } from '../../utils/sortStack';
 
-// Stückpreis beim Sichten: Schnitt groß, „ab“ klein darunter. Ein Klick macht
+// Stückpreis beim Sichten: der eingestellte Preis (Schnitt
+// oder „ab“) groß, der andere klein darunter. Ein Klick macht
 // daraus ein Eingabefeld für einen eigenen Preis; leer gelassen gilt wieder
 // der Cardmarket-Wert.
 
@@ -11,13 +13,14 @@ const toText = (v: number | undefined) => (v === undefined ? '' : v.toFixed(2).r
 
 const SortPriceField: React.FC<{
   entry: StackEntry;
+  basis: SortPriceBasis;
   size?: 'small' | 'large';
   onOwnPrice: (key: string, price: number | null) => void;
-}> = ({ entry, size = 'small', onOwnPrice }) => {
+}> = ({ entry, basis, size = 'small', onOwnPrice }) => {
   const [text, setText] = useState<string | null>(null);
   const cancelled = useRef(false);
-  const price = sortPrice(entry);
-  const low = unitPrice(entry);
+  const price = sortPrice(entry, basis);
+  const other = basisPrice(entry.price, entry.variant, otherBasis(basis));
   const large = size === 'large';
   const valueClass = large ? 'text-2xl font-bold' : 'text-sm font-medium';
 
@@ -42,7 +45,7 @@ const SortPriceField: React.FC<{
         value={text}
         inputMode="decimal"
         aria-label={`${entry.name}: eigener Preis in Euro`}
-        placeholder="Schnitt"
+        placeholder={basis === 'low' ? 'ab' : 'Schnitt'}
         onChange={(e) => setText(e.target.value)}
         onFocus={(e) => e.target.select()}
         onBlur={commit}
@@ -71,7 +74,7 @@ const SortPriceField: React.FC<{
       </span>
       {price && (
         <span className="block text-xs font-normal opacity-75">
-          {price.source === 'own' ? 'eigener Preis' : low !== null ? `ab ${formatEur(low)}` : ''}
+          {price.source === 'own' ? 'eigener Preis' : other ? `${other.source === 'avg30' ? 'Ø' : SORT_PRICE_LABEL[other.source]} ${formatEur(other.value)}` : ''}
         </span>
       )}
     </button>

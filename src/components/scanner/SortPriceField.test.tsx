@@ -19,15 +19,20 @@ const entry: StackEntry = {
 
 const edit = (e: StackEntry = entry) => {
   const onOwnPrice = vi.fn();
-  render(<SortPriceField entry={e} onOwnPrice={onOwnPrice} />);
+  render(<SortPriceField entry={e} basis="avg30" onOwnPrice={onOwnPrice} />);
   fireEvent.click(screen.getByRole('button'));
   return { onOwnPrice, input: screen.getByRole('textbox') };
 };
 
 describe('SortPriceField', () => {
   it('zeigt den Schnitt und darunter „ab“', () => {
-    render(<SortPriceField entry={entry} onOwnPrice={vi.fn()} />);
+    render(<SortPriceField entry={entry} basis="avg30" onOwnPrice={vi.fn()} />);
     expect(screen.getByRole('button').textContent).toMatch(/0,58.*ab 0,02/);
+  });
+
+  it('zeigt bei der Einstellung „ab“ das Angebot groß und den Schnitt darunter', () => {
+    render(<SortPriceField entry={entry} basis="low" onOwnPrice={vi.fn()} />);
+    expect(screen.getByRole('button').textContent).toMatch(/0,02.*Ø 0,58/);
   });
 
   it('übernimmt einen eigenen Preis mit Enter', () => {

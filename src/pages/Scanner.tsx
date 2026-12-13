@@ -530,8 +530,8 @@ const Scanner: React.FC = () => {
             {purpose === 'sort' ? (
               sortStack.length > 0 && (
                 <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-                  {sortTotals(sortStack, threshold).valuable.cards} lohnen sich ·{' '}
-                  {formatEur(sortTotals(sortStack, threshold).valuable.value)}
+                  {sortTotals(sortStack, threshold, catalogSettings.sortPriceBasis).valuable.cards} lohnen sich ·{' '}
+                  {formatEur(sortTotals(sortStack, threshold, catalogSettings.sortPriceBasis).valuable.value)}
                 </span>
               )
             ) : (
@@ -655,7 +655,7 @@ const Scanner: React.FC = () => {
                       }
                     />
                   ) : purpose === 'sort' && lastSorted ? (
-                    <SortVerdictBanner entry={lastSorted} threshold={threshold} note={countedNote} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
+                    <SortVerdictBanner entry={lastSorted} threshold={threshold} basis={catalogSettings.sortPriceBasis} note={countedNote} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
                   ) : purpose === 'collect' && count && countedNote ? (
                     <ScanNotice tone="neutral" title={count.name} text={countedNote} />
                   ) : (
@@ -731,6 +731,7 @@ const Scanner: React.FC = () => {
                       lang={lang}
                       reverse={reverse}
                       viewOnly={purpose === 'sort'}
+                      sortBasis={purpose === 'sort' ? catalogSettings.sortPriceBasis : undefined}
                       onOpen={(c) =>
                         setSelected({
                           ...c,
@@ -810,6 +811,7 @@ const Scanner: React.FC = () => {
             <SortStack
               stack={sortStack}
               threshold={threshold}
+              basis={catalogSettings.sortPriceBasis}
               onThreshold={setThreshold}
               onQuantity={sortApi.setQuantity}
               onVariant={sortApi.setVariant}

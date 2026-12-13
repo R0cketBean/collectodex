@@ -2,12 +2,15 @@
 // welche Karten sich lohnen. Der Sichten-Stapel ändert die Sammlung nicht;
 // er nutzt dieselben Einträge und Preise wie der Stapel (scanStack), trennt
 // aber an einer einstellbaren Grenze in „lohnt sich“ und „Bulk“.
-// Anders als beim Sammeln zählt hier nicht das billigste Angebot („ab“, oft
+// Anders als beim Sammeln zählt hier in der Vorgabe nicht das billigste Angebot („ab“, oft
 // 2 Cent für ein beschädigtes fremdsprachiges Exemplar), sondern was zuletzt
-// bezahlt wurde: der 30-Tage-Schnitt – oder ein selbst eingetragener Preis.
+// bezahlt wurde: der 30-Tage-Schnitt – oder ein selbst eingetragener Preis. Weil der Schnitt
+// bei neuen Sets den Angeboten hinterherhinkt, lässt sich in den Einstellungen
+// auf „ab“ umstellen (`SortPriceBasis`).
 // Reine Funktionen ohne React und Browser, damit sie testbar bleiben.
 
 import type { CatalogVariant } from '../types/models';
+import type { SortPriceBasis } from './catalogSettings';
 import { unitPrice, type StackEntry, type StackPrice } from './scanStack';
 
 /** Vorgabe: ab 1,00 € lohnt sich eine Karte. */
@@ -35,11 +38,29 @@ export const marketPrice = (price: StackPrice | null | undefined, variant: Catal
   return null;
 };
 
-/** Stückpreis beim Sichten; ein eigener Preis hat Vorrang. */
-export const sortPrice = (e: Priced): SortPrice | null =>
-  e.ownPrice !== undefined ? { value: e.ownPrice, source: 'own' } : marketPrice(e.price, e.variant);
+/** Günstigstes Angebot („ab“); ohne Angebot der Trend. */
+const offerPrice = (price: StackPrice | null | undefined, variant: CatalogVariant): SortPrice | null => {
+  const value = unitPrice({ price, variant });
+  if (!price || value === null) return null;
+  const reverse = variant === 'reverse' && price.reverseTrend !== null;
+  return { value, source: (reverse ? price.reverseLow : price.low) !== null ? 'low' : 'trend' };
+};
 
-const sortValue = (e: Priced): number | null => sortPrice(e)?.value ?? null;
+/** Cardmarket-Preis nach gewählter Basis. */
+export const basisPrice = (
+  price: StackPrice | null | undefined,
+  variant: CatalogVariant,
+  basis: SortPriceBasis
+): SortPrice | null => (basis === 'low' ? offerPrice : marketPrice)(price, variant);
+
+/** Der jeweils andere Wert, als Vergleich klein daneben. */
+export const otherBasis = (basis: SortPriceBasis): SortPriceBasis => (basis === 'low' ? 'avg30' : 'low');
+
+/** Stückpreis beim Sichten; ein eigener Preis hat Vorrang. */
+export const sortPrice = (e: Priced, basis: SortPriceBasis = 'avg30'): SortPrice | null =>
+  e.ownPrice !== undefined ? { value: e.ownPrice, source: 'own' } : basisPrice(e.price, e.variant, basis);
+
+const sortValue = (e: Priced, basis: SortPriceBasis): number | null => sortPrice(e, basis)?.value ?? null;
 
 // Ab hier lohnt ein Blick auf Cardmarket: mindestens 50 Cent und das Fünffache von „ab“.
 const GAP_MIN = 0.5;
@@ -47,8 +68,9 @@ const GAP_FACTOR = 5;
 
 /** Günstigstes Angebot und Marktpreis liegen weit auseinander – besser selbst nachsehen. */
 export const isPriceUnsure = (e: Priced): boolean => {
-  const price = sortPrice(e);
-  if (!price || price.source === 'own') return false;
+  if (e.ownPrice !== undefined) return false;
+  const price = marketPrice(e.price, e.variant);
+  if (!price) return false;
   const low = unitPrice(e);
   return low !== null && price.value >= GAP_MIN && price.value >= low * GAP_FACTOR;
 };
@@ -56,17 +78,17 @@ export const isPriceUnsure = (e: Priced): boolean => {
 export type SortVerdict = 'valuable' | 'bulk' | 'unpriced' | 'loading';
 
 /** Einstufung einer Karte; die Grenze selbst zählt schon als „lohnt sich“. */
-export const sortVerdict = (e: Priced, threshold: number): SortVerdict => {
+export const sortVerdict = (e: Priced, threshold: number, basis: SortPriceBasis = 'avg30'): SortVerdict => {
   if (e.price === undefined && e.ownPrice === undefined) return 'loading';
-  const price = sortValue(e);
+  const price = sortValue(e, basis);
   if (price === null) return 'unpriced';
   return price >= threshold ? 'valuable' : 'bulk';
 };
 
 /** Teuerste zuerst; Karten ohne Preis (oder noch ladend) ans Ende, dort in Scan-Reihenfolge. */
-export const sortByValue = (stack: StackEntry[]): StackEntry[] =>
+export const sortByValue = (stack: StackEntry[], basis: SortPriceBasis = 'avg30'): StackEntry[] =>
   stack
-    .map((e, index) => ({ e, index, price: sortValue(e) }))
+    .map((e, index) => ({ e, index, price: sortValue(e, basis) }))
     .sort((a, b) => {
       if (a.price === null && b.price === null) return a.index - b.index;
       if (a.price === null) return 1;
@@ -89,13 +111,13 @@ export interface SortTotals {
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
-export const sortTotals = (stack: StackEntry[], threshold: number): SortTotals =>
+export const sortTotals = (stack: StackEntry[], threshold: number, basis: SortPriceBasis = 'avg30'): SortTotals =>
   stack.reduce<SortTotals>(
     (t, e) => {
-      const verdict = sortVerdict(e, threshold);
+      const verdict = sortVerdict(e, threshold, basis);
       if (verdict !== 'valuable' && verdict !== 'bulk') return { ...t, unpriced: t.unpriced + e.quantity };
       const group = t[verdict];
-      const value = (sortValue(e) ?? 0) * e.quantity;
+      const value = (sortValue(e, basis) ?? 0) * e.quantity;
       return { ...t, [verdict]: { cards: group.cards + e.quantity, value: round(group.value + value) } };
     },
     { valuable: { cards: 0, value: 0 }, bulk: { cards: 0, value: 0 }, unpriced: 0 }
@@ -129,13 +151,14 @@ const csvNumber = (v: number | null) => (v === null ? '' : v.toFixed(2).replace(
 
 /**
  * Sichten-Stapel als CSV, nach Wert sortiert. Mit BOM, damit Excel Umlaute
- * richtig liest. „Preisart“ sagt, woher der Stückpreis stammt; „ab“ steht daneben.
+ * richtig liest. „Preisart“ sagt, woher der Stückpreis stammt; „ab“ und
+ * Marktpreis (30-Tage-Schnitt) stehen unabhängig von der Einstellung daneben.
  */
-export const sortStackCsv = (stack: StackEntry[], threshold: number): string => {
-  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)'];
-  const rows = sortByValue(stack).map((e) => {
-    const source = sortPrice(e)?.source;
-    const price = sortValue(e);
+export const sortStackCsv = (stack: StackEntry[], threshold: number, basis: SortPriceBasis = 'avg30'): string => {
+  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)', 'Marktpreis (EUR)'];
+  const rows = sortByValue(stack, basis).map((e) => {
+    const source = sortPrice(e, basis)?.source;
+    const price = sortValue(e, basis);
     return [
       csvCell(e.name),
       csvCell(e.setName),
@@ -145,9 +168,10 @@ export const sortStackCsv = (stack: StackEntry[], threshold: number): string => 
       String(e.quantity),
       csvNumber(price),
       csvNumber(price === null ? null : round(price * e.quantity)),
-      VERDICT_LABEL[sortVerdict(e, threshold)],
+      VERDICT_LABEL[sortVerdict(e, threshold, basis)],
       source ? SORT_PRICE_LABEL[source] : '',
       csvNumber(unitPrice(e)),
+      csvNumber(marketPrice(e.price, e.variant)?.value ?? null),
     ].join(';');
   });
   return `\uFEFF${[header.join(';'), ...rows].join('\r\n')}\r\n`;

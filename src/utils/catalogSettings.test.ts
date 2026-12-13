@@ -9,11 +9,15 @@ import {
 describe('coerceCatalogSettings', () => {
   it('füllt Fehlendes und Ungültiges mit den Vorgaben', () => {
     expect(coerceCatalogSettings(null)).toEqual(DEFAULT_CATALOG_SETTINGS);
-    expect(coerceCatalogSettings({ priceBasis: 'quatsch', language: 'en', dueAfterDays: 0 })).toEqual({
+    expect(coerceCatalogSettings({ priceBasis: 'quatsch', sortPriceBasis: 'trend', language: 'en', dueAfterDays: 0 })).toEqual({
       ...DEFAULT_CATALOG_SETTINGS,
       language: 'en',
     });
     expect(coerceCatalogSettings({ dueAfterDays: '14' }).dueAfterDays).toBe(14);
+  });
+
+  it('behält die Preiswahl fürs Sichten', () => {
+    expect(coerceCatalogSettings({ sortPriceBasis: 'low' }).sortPriceBasis).toBe('low');
   });
 
   it('behält die Kategorienwahl für den Verknüpfungs-Assistenten und verwirft Unbrauchbares', () => {
