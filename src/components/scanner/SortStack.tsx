@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownTrayIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import MetaBadge from './MetaBadge';
 import SortPriceField from './SortPriceField';
 import SortStackImport from './SortStackImport';
 import FallbackImage from '../catalog/FallbackImage';
 import StackCardmarketLink from './StackCardmarketLink';
 import StackToolbar from './StackToolbar';
 import { useFeedback } from '../../context/FeedbackContext';
+import type { MetaUsage } from '../../hooks/useMetaUsage';
 import { useStackView } from '../../hooks/useStackView';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
 import type { SortPriceBasis } from '../../utils/catalogSettings';
+import { formatShare, META_MIN_SHARE, type MetaUse } from '../../utils/metaUsage';
 import type { StackEntry } from '../../utils/scanStack';
 import {
   isPriceUnsure,
@@ -57,9 +60,11 @@ export const SortVerdictBanner: React.FC<{
   basis: SortPriceBasis;
   /** Zusatz, wenn die Karte schon im Stapel lag (countNote). */
   note?: string | null;
+  /** Wird die Karte gerade in Turnierdecks gespielt? */
+  metaUse?: MetaUse | null;
   onOwnPrice: (key: string, price: number | null) => void;
   onCheckPrice: (entry: StackEntry) => void;
-}> = ({ entry, threshold, basis, note, onOwnPrice, onCheckPrice }) => {
+}> = ({ entry, threshold, basis, note, metaUse = null, onOwnPrice, onCheckPrice }) => {
   if (!entry) return null;
   const verdict = sortVerdict(entry, threshold, basis);
   const tone =
@@ -80,6 +85,7 @@ export const SortVerdictBanner: React.FC<{
         {entry.name} · {entry.setName} · {entry.localId}
         {entry.variant === 'reverse' ? ' · Reverse Holo' : ''}
       </div>
+      <MetaBadge use={metaUse} className="mt-2" />
       {isPriceUnsure(entry) && (
         <button type="button" onClick={() => onCheckPrice(entry)} className="mt-2 text-sm font-semibold underline">
           „ab“ und Schnitt liegen weit auseinander – auf Cardmarket nachsehen
@@ -114,6 +120,7 @@ interface SortStackProps {
   stack: StackEntry[];
   threshold: number;
   basis: SortPriceBasis;
+  usage: MetaUsage;
   onThreshold: (value: number) => void;
   onQuantity: (key: string, quantity: number) => void;
   onVariant: (key: string, variant: CatalogVariant) => void;
@@ -127,14 +134,17 @@ interface SortStackProps {
   onOpen: (entry: StackEntry) => void;
 }
 
-const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
+const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, onThreshold, onQuantity, onVariant, onOwnPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
   const { notify } = useFeedback();
   const [confirmClear, setConfirmClear] = useState(false);
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
   useEffect(() => setThresholdText(threshold.toFixed(2).replace('.', ',')), [threshold]);
   const totals = sortTotals(stack, threshold, basis);
   const priceOf = (e: StackEntry) => sortPrice(e, basis)?.value ?? null;
-  const view = useStackView(stack, priceOf, 'collectodex_scanner_sort_stack_order', { key: 'price', direction: 'desc' });
+  const { meta, metaOf } = usage;
+  const shareOf = (e: StackEntry) => metaOf(e)?.share ?? null;
+  const view = useStackView(stack, priceOf, 'collectodex_scanner_sort_stack_order', { key: 'price', direction: 'desc' }, shareOf);
+  const metaCount = stack.filter((e) => shareOf(e) !== null).length;
 
   const commitThreshold = () => {
     const value = parseThreshold(thresholdText);
@@ -205,6 +215,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
           sort={view.sort}
           onSort={view.setSort}
           priceOf={priceOf}
+          metaCount={metaCount}
         />
         <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
           {view.shown.map((e) => {
@@ -212,7 +223,8 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
             const verdict = sortVerdict(e, threshold, basis);
             const style = VERDICT_STYLE[verdict];
             return (
-              <li key={e.key} className={`flex items-center gap-3 py-2 pl-1 pr-4 ${verdict === 'bulk' ? 'opacity-70' : ''}`}>
+              // In schmalen Fenstern zweizeilig: oben die Karte, darunter Knöpfe und Preis.
+              <li key={e.key} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-1 pr-4 lg:flex-nowrap ${verdict === 'bulk' ? 'opacity-70' : ''}`}>
                 {/* Streifen als eigenes Element: die Trennlinien der Liste überschreiben sonst die Rahmenfarbe. */}
                 <span
                   aria-hidden="true"
@@ -233,19 +245,24 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
                     fallback={e.photo ? <img src={e.photo} alt="" title="Dein Scan – im Katalog liegt kein Bild vor" className="h-full w-full object-cover" /> : null}
                   />
                 </button>
-                <div className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(e)}
-                    className="block max-w-full truncate text-left text-sm font-medium text-gray-900 hover:underline dark:text-gray-100"
-                  >
-                    {e.name}
-                  </button>
+                <div className="min-w-0 flex-1 basis-[calc(100%-5rem)] lg:basis-0">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpen(e)}
+                      className="min-w-0 truncate text-left text-sm font-medium text-gray-900 hover:underline dark:text-gray-100"
+                    >
+                      {e.name}
+                    </button>
+                    <MetaBadge use={metaOf(e)} className="flex-shrink-0" />
+                  </div>
                   <div className="truncate text-xs text-gray-500 dark:text-gray-400">
                     {LANG_LABEL[e.lang]} · {e.setName} · {e.localId}
                   </div>
                 </div>
-                <StackCardmarketLink entry={e} unsure={isPriceUnsure(e)} />
+                <span className="ml-auto flex-shrink-0 lg:ml-0">
+                  <StackCardmarketLink entry={e} unsure={isPriceUnsure(e)} />
+                </span>
                 {/* Feste Breite, damit die Spalten davor untereinander stehen. In schmalen Fenstern
                     reichen grüner Streifen und Abdunklung, sonst läuft die Zeile über. */}
                 <span className="hidden w-24 flex-shrink-0 justify-end lg:flex">
@@ -351,6 +368,13 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
         ), der andere Wert steht klein darunter. Klick auf einen Preis trägt einen eigenen ein; leer gelassen gilt
         wieder der Cardmarket-Preis. Die Grenze selbst zählt schon als „lohnt sich“.
       </p>
+      {meta && stack.some((e) => e.lang !== 'ja') && (
+        <p className="px-4 pb-3 text-xs text-gray-500 dark:text-gray-400">
+          „Meta“ zeigt, in wie vielen Turnierdecks eine Karte steckt (ab {formatShare(META_MIN_SHARE)}, nur deutsche und englische Karten).
+          Grundlage: {meta.decks.toLocaleString('de-DE')} Decklisten aus {meta.tournaments} Turnieren der letzten drei Wochen
+          von Limitless, Stand {new Date(meta.at).toLocaleDateString('de-DE')}.
+        </p>
+      )}
     </section>
   );
 };

@@ -6,6 +6,7 @@ import {
   NO_FILTER,
   parseSort,
   sortStack,
+  type ShareOf,
   type StackFilter,
   type StackSort,
 } from '../utils/stackView';
@@ -18,7 +19,9 @@ export const useStackView = (
   stack: StackEntry[],
   priceOf: (e: StackEntry) => number | null,
   storageKey: string,
-  defaultSort: StackSort
+  defaultSort: StackSort,
+  /** Anteil an den Turnierdecks, falls die Liste Meta-Hinweise zeigt. */
+  shareOf?: ShareOf
 ) => {
   const [rawFilter, setFilter] = useState<StackFilter>(NO_FILTER);
   const [sort, setSortState] = useState<StackSort>(() => {
@@ -36,7 +39,7 @@ export const useStackView = (
       // Nur eine Bequemlichkeit.
     }
   };
-  const filter = effectiveFilter(stack, rawFilter);
-  const shown = sortStack(filterStack(stack, filter), sort, priceOf);
+  const filter = effectiveFilter(stack, rawFilter, shareOf);
+  const shown = sortStack(filterStack(stack, filter, shareOf), sort, priceOf, shareOf);
   return { shown, filter, setFilter, sort, setSort };
 };
