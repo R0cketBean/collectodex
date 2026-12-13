@@ -85,7 +85,9 @@ export const buildCardmarketFilter = (
    * Sprache sicher bekannt (Kartenscanner): auch Deutsch immer filtern. Sonst
    * gilt für deutsche Karten die eingestellte Sprache, etwa „alle Sprachen“.
    */
-  strictLanguage = false
+  strictLanguage = false,
+  /** Reverse Holo: nur solche Angebote zeigen. Japanische Sets haben keine Reverse-Fassung. */
+  variant: CatalogVariant = 'normal'
 ): string =>
   [
     s.sellerCountry === 'de' ? 'sellerCountry=7' : null,
@@ -95,6 +97,7 @@ export const buildCardmarketFilter = (
         ? `language=${LANGUAGE_ID[s.language]}`
         : null,
     s.minCondition !== 'all' ? `minCondition=${CONDITION_ID[s.minCondition]}` : null,
+    variant === 'reverse' && cardLanguage !== 'ja' ? 'isReverseHolo=Y' : null,
   ]
     .filter(Boolean)
     .join('&');
