@@ -8,6 +8,7 @@
 
 import type { Category, CollectionItem } from '../types/models';
 import { coerceOwnedMap, type OwnedMap } from './catalogOwnership';
+import { parseStack, type StackEntry } from './scanStack';
 import { coerceWishlist, type Wish } from './wishlist';
 
 export const BACKUP_FORMAT_VERSION = 1;
@@ -20,6 +21,9 @@ export interface BackupPayload {
   catalogOwned?: OwnedMap;
   /** Wunschliste; fehlt in älteren Sicherungen. */
   wishlist?: Wish[];
+  /** Stapel des Kartenscanners (Sammeln und Sichten); fehlen in älteren Sicherungen und wenn sie leer sind. */
+  scanStack?: StackEntry[];
+  sortStack?: StackEntry[];
 }
 
 /** Versionierte Backup-Hülle, wie sie der Export erzeugt. */
@@ -42,6 +46,8 @@ export const wrapBackup = (payload: BackupPayload): BackupEnvelope => ({
     items: payload.items,
     ...(payload.catalogOwned ? { catalogOwned: payload.catalogOwned } : {}),
     ...(payload.wishlist ? { wishlist: payload.wishlist } : {}),
+    ...(payload.scanStack?.length ? { scanStack: payload.scanStack } : {}),
+    ...(payload.sortStack?.length ? { sortStack: payload.sortStack } : {}),
   },
 });
 
@@ -114,7 +120,7 @@ export const validateBackup = (parsed: unknown): ValidationResult => {
     return { ok: false, error: 'Die Backup-Struktur ist ungültig.' };
   }
 
-  const { categories, items, catalogOwned, wishlist } = payload as Record<string, unknown>;
+  const { categories, items, catalogOwned, wishlist, scanStack, sortStack } = payload as Record<string, unknown>;
 
   if (!Array.isArray(categories)) {
     return { ok: false, error: 'Im Backup fehlt ein gültiges categories-Array.' };
@@ -137,6 +143,8 @@ export const validateBackup = (parsed: unknown): ValidationResult => {
       items: coercedItems,
       ...(catalogOwned !== undefined ? { catalogOwned: coerceOwnedMap(catalogOwned) } : {}),
       ...(Array.isArray(wishlist) ? { wishlist: coerceWishlist(wishlist) } : {}),
+      ...(Array.isArray(scanStack) ? { scanStack: parseStack(scanStack) } : {}),
+      ...(Array.isArray(sortStack) ? { sortStack: parseStack(sortStack) } : {}),
     },
   };
 };

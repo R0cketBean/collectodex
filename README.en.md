@@ -45,7 +45,7 @@ cloud.
 - 🖼️ **Photos & tile view** – images are stored as files next to the data file; lists come as a table or as tiles.
 - 🔎 **Global search** – ⌘K / Ctrl+K across all categories, plus filtering and sorting in every list.
 - ↩️ **Undo** – deleting and bulk editing can be reverted.
-- 💾 **Import/export & automatic backups** – Excel export and daily backups to a folder of your choice.
+- 💾 **Import/export & automatic backups** – Excel export and daily backups to a folder of your choice, including the wishlist and scanner stacks.
 - 🌗 **Dark mode** – light, dark, or follow the system.
 - 🔄 **Auto-update** – tells you about new versions and installs them on click.
 - 🩺 **Error log** – stays on your machine and can be exported when something goes wrong.

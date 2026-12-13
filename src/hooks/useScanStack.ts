@@ -21,7 +21,8 @@ import { importIntoStack, type ImportedEntry } from '../utils/sortStackImport';
 export const COLLECT_STACK_KEY = 'collectodex_scanner_stack';
 export const SORT_STACK_KEY = 'collectodex_scanner_sort_stack';
 
-const load = (storageKey: string): StackEntry[] => {
+/** Gespeicherter Stapel, auch ohne offenen Scanner (Backup). */
+export const loadStack = (storageKey: string): StackEntry[] => {
   try {
     return parseStack(JSON.parse(localStorage.getItem(storageKey) ?? '[]'));
   } catch {
@@ -29,22 +30,28 @@ const load = (storageKey: string): StackEntry[] => {
   }
 };
 
+/** Stapel speichern; `false`, wenn der Speicher ihn auch ohne Fotos nicht annimmt. */
+export const saveStack = (storageKey: string, stack: StackEntry[]): boolean => {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(stack));
+    return true;
+  } catch {
+    // Speicher voll: lieber ohne Fotos sichern als den Stapel verlieren.
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(stack.map(({ photo: _photo, ...e }) => e)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+};
+
 export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
-  const [stack, setStack] = useState<StackEntry[]>(() => load(storageKey));
+  const [stack, setStack] = useState<StackEntry[]>(() => loadStack(storageKey));
 
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(stack));
-    } catch {
-      // Speicher voll: lieber ohne Fotos sichern als den Stapel verlieren.
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(stack.map(({ photo: _photo, ...e }) => e)));
-        return;
-      } catch {
-        // Auch das ging nicht.
-      }
-      // Ohne Speicher lebt der Stapel nur bis zum Schließen.
-    }
+    // Ohne Speicher lebt der Stapel nur bis zum Schließen.
+    saveStack(storageKey, stack);
   }, [stack, storageKey]);
 
   // Preise und Reverse-Fassung laden und bei allen Zeilen der Karte eintragen.
@@ -102,7 +109,7 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
   // Beim Öffnen die Preise des gespeicherten Stapels auffrischen.
   useEffect(() => {
     const seen = new Set<string>();
-    for (const e of load(storageKey)) {
+    for (const e of loadStack(storageKey)) {
       const id = `${e.lang}:${e.cardId}`;
       if (!seen.has(id)) {
         seen.add(id);
