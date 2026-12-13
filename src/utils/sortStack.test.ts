@@ -76,7 +76,7 @@ describe('Einstellung „ab“', () => {
     expect(sortVerdict(s[1], 1, 'avg30')).toBe('valuable');
     expect(sortByValue(s, 'low').map((e) => e.cardId)).toEqual(['sv01-2', 'sv01-1']);
     expect(sortTotals(s, 1, 'low')).toMatchObject({ valuable: { cards: 1, value: 1 }, bulk: { cards: 1, value: 0.5 } });
-    expect(sortStackCsv(s, 1, 'low')).toContain(';0,50;0,50;Bulk;ab;0,50;3,00\r\n');
+    expect(sortStackCsv(s, 1, 'low')).toContain(';0,50;0,50;Bulk;ab;0,50;3,00;sv01-1\r\n');
   });
 
   it('nimmt Reverse-„ab“, ohne Angebot den Trend, und lässt dem eigenen Preis Vorrang', () => {
@@ -179,10 +179,10 @@ describe('sortStackCsv', () => {
     const csv = sortStackCsv(s, 1);
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv.slice(1).split('\r\n')).toEqual([
-      'Name;Set;Nummer;Sprache;Reverse Holo;Anzahl;Stückpreis (EUR);Summe (EUR);Einstufung;Preisart;ab (EUR);Marktpreis (EUR)',
-      '"Pikachu; ""ex""";Karmesin & Purpur;2;DE;ja;1;2,25;2,25;lohnt sich;Ø 30 Tage;0,10;2,25',
-      'Karte sv01-1;Karmesin & Purpur;1;DE;nein;3;0,02;0,06;Bulk;Ø 30 Tage;0,02;0,02',
-      'Karte sv01-3;Karmesin & Purpur;3;JP;nein;1;;;ohne Preis;;;',
+      'Name;Set;Nummer;Sprache;Reverse Holo;Anzahl;Stückpreis (EUR);Summe (EUR);Einstufung;Preisart;ab (EUR);Marktpreis (EUR);Karten-ID',
+      '"Pikachu; ""ex""";Karmesin & Purpur;2;DE;ja;1;2,25;2,25;lohnt sich;Ø 30 Tage;0,10;2,25;sv01-2',
+      'Karte sv01-1;Karmesin & Purpur;1;DE;nein;3;0,02;0,06;Bulk;Ø 30 Tage;0,02;0,02;sv01-1',
+      'Karte sv01-3;Karmesin & Purpur;3;JP;nein;1;;;ohne Preis;;;;sv01-3',
       '',
     ]);
   });

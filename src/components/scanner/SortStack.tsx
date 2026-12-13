@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownTrayIcon, ExclamationTriangleIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import SortPriceField from './SortPriceField';
+import SortStackImport from './SortStackImport';
 import FallbackImage from '../catalog/FallbackImage';
 import { useFeedback } from '../../context/FeedbackContext';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
@@ -18,6 +19,7 @@ import {
   sortVerdict,
   type SortVerdict,
 } from '../../utils/sortStack';
+import type { ImportedEntry } from '../../utils/sortStackImport';
 import { inputClass, secondaryButtonSmallClass } from '../../utils/formStyles';
 
 // Sichten-Stapel des Kartenscanners: Doppelte oder Bulk durchscannen und an
@@ -118,11 +120,14 @@ interface SortStackProps {
   /** Cardmarket-Seite der Karte öffnen. */
   onCheckPrice: (entry: StackEntry) => void;
   onRemove: (key: string) => void;
+  onImport: (entries: ImportedEntry[], mode: 'add' | 'replace') => void;
+  /** Stapel wiederherstellen („Rückgängig“ nach dem Import). */
+  onRestore: (stack: StackEntry[]) => void;
   onClear: () => void;
   onOpen: (entry: StackEntry) => void;
 }
 
-const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onCheckPrice, onRemove, onClear, onOpen }) => {
+const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThreshold, onQuantity, onVariant, onOwnPrice, onCheckPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
   const { notify } = useFeedback();
   const [confirmClear, setConfirmClear] = useState(false);
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
@@ -134,6 +139,13 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
     const value = parseThreshold(thresholdText);
     if (value === null) setThresholdText(threshold.toFixed(2).replace('.', ','));
     else onThreshold(value);
+  };
+
+  const importCsv = (entries: ImportedEntry[], mode: 'add' | 'replace') => {
+    const before = stack;
+    onImport(entries, mode);
+    const count = entries.reduce((n, e) => n + e.quantity, 0);
+    notify(`${count} ${count === 1 ? 'Karte' : 'Karten'} importiert`, { undo: () => onRestore(before) });
   };
 
   const exportCsv = () => {
@@ -292,7 +304,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 px-4 py-3 dark:border-gray-700">
+      <SortStackImport stackCards={totals.valuable.cards + totals.bulk.cards + totals.unpriced} onImport={importCsv}>
         <button type="button" onClick={exportCsv} disabled={stack.length === 0} className={secondaryButtonSmallClass}>
           <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" /> Als CSV exportieren
         </button>
@@ -325,7 +337,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, onThresh
             </button>
           )}
         </div>
-      </div>
+      </SortStackImport>
       <p className="px-4 pb-3 text-xs text-gray-500 dark:text-gray-400">
         Sichten ändert deine Sammlung nicht. Es zählt{' '}
         {basis === 'low' ? 'das günstigste Cardmarket-Angebot („ab“)' : 'der Cardmarket-Schnitt der letzten 30 Tage'} über
