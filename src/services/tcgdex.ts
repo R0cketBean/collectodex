@@ -8,6 +8,7 @@
 
 import { JAPANESE_SET_ALIASES, japaneseSetName } from '../data/japaneseSetNames';
 import type { CatalogLang } from '../types/models';
+import { fixCardmarket } from '../utils/cardmarketFixes';
 import { englishTwinImage } from './jpArtwork';
 
 const API_ROOT = 'https://api.tcgdex.net/v2';
@@ -117,6 +118,8 @@ export interface CardDetail extends CardBrief {
   };
   set: { id: string; name: string; cardCount?: CardCount };
   pricing?: { cardmarket?: CardmarketPricing | null } | null;
+  /** TCGdex nennt den Preis eines anderen Produkts; er wurde entfernt (fixCardmarket). */
+  priceUnclear?: boolean;
 }
 
 // --- Bild-URLs ------------------------------------------------------------
@@ -264,6 +267,8 @@ export interface PriceSummary {
   reverseAvg30: number | null;
   updated: string | null;
   idProduct: number | null;
+  /** Kein Preis, weil TCGdex die Karte mit einem anderen Produkt verwechselt. */
+  unclear?: true;
 }
 
 const num = (v: unknown): number | null =>
@@ -277,7 +282,7 @@ const num = (v: unknown): number | null =>
  * auch, wenn TCGdex (etwa bei neuen Sets) noch keine Reverse-Fassung einträgt.
  * Bei Holo-Rares und Vintage-Holos werden sie nicht als Reverse-Preis ausgewiesen.
  */
-export const summarizePricing = (card: Pick<CardDetail, 'pricing' | 'variants'>): PriceSummary => {
+export const summarizePricing = (card: Pick<CardDetail, 'pricing' | 'variants' | 'priceUnclear'>): PriceSummary => {
   const cm = card.pricing?.cardmarket ?? null;
   const hasReverse = Boolean(card.variants?.reverse) || !card.variants?.holo;
   return {
@@ -289,6 +294,7 @@ export const summarizePricing = (card: Pick<CardDetail, 'pricing' | 'variants'>)
     reverseAvg30: hasReverse ? num(cm?.['avg30-holo']) : null,
     updated: cm?.updated ?? null,
     idProduct: typeof cm?.idProduct === 'number' ? cm.idProduct : null,
+    ...(card.priceUnclear ? { unclear: true as const } : {}),
   };
 };
 
@@ -535,8 +541,10 @@ const writeCardCache = (card: CardDetail, lang: Lang) => {
 };
 
 export async function fetchCard(cardId: string, signal?: AbortSignal, lang: Lang = 'de'): Promise<CardDetail> {
+  // Japanische Karten haben eigene Produkte; die Liste gilt für die deutsch/englischen.
+  const corrected = (card: CardDetail) => (lang === 'ja' ? card : fixCardmarket(card));
   const cached = readCardCache(cardId, lang);
-  if (cached) return cached;
+  if (cached) return corrected(cached);
   const path = `/cards/${encodeURIComponent(cardId)}`;
   // Karten, die es bei TCGdex nur englisch gibt (siehe fetchSet), von dort holen.
   const card = await getJson<CardDetail>(path, signal, lang).catch((error) => {
@@ -544,7 +552,7 @@ export async function fetchCard(cardId: string, signal?: AbortSignal, lang: Lang
     return getJson<CardDetail>(path, signal, 'en');
   });
   writeCardCache(card, lang);
-  return card;
+  return corrected(card);
 }
 
 /**

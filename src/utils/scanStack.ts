@@ -18,6 +18,8 @@ export interface StackPrice {
   /** Fehlt bei Stapeln, die vor dieser Angabe gespeichert wurden. */
   reverseAvg30?: number | null;
   idProduct: number | null;
+  /** Kein Preis, weil die Preisquelle die Karte verwechselt. */
+  unclear?: true;
 }
 
 export interface StackEntry {

@@ -199,7 +199,7 @@ const PriceBlock: React.FC<{ price: PriceSummary | null | undefined; loaded: boo
 }) => {
   if (!loaded) return <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Preis wird geladen …</p>;
   if (!price || (price.trend === null && price.low === null)) {
-    return <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Kein Cardmarket-Preis bekannt.</p>;
+    return <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{price?.unclear ? 'Preis unklar: Die Preisquelle verwechselt diese Karte mit einer anderen.' : 'Kein Cardmarket-Preis bekannt.'}</p>;
   }
   const showReverse = reverse && price.reverseTrend !== null;
   const suffix = showReverse ? ' (Reverse Holo)' : '';

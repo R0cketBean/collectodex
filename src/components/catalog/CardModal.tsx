@@ -122,7 +122,9 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
             {!detail ? (
               <p className="mt-2 text-sm text-gray-500">Preise werden geladen…</p>
             ) : price && price.trend === null && price.low === null ? (
-              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Für diese Karte gibt es keinen Preis.</p>
+              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                {price.unclear ? 'Preis unklar: Die Preisquelle verwechselt diese Karte mit einer anderen.' : 'Für diese Karte gibt es keinen Preis.'}
+              </p>
             ) : (
               <dl className="mt-2 text-sm">
                 <PriceRow label="Trend" value={price?.trend ?? null} />

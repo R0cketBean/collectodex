@@ -12,7 +12,7 @@ import type { StackEntry } from '../../utils/scanStack';
 
 interface StackCardmarketLinkProps {
   entry: Pick<StackEntry, 'name' | 'lang' | 'variant' | 'price'>;
-  /** „ab“ und Schnitt liegen weit auseinander: auffällig als Hinweis zeigen. */
+  /** Preis unklar oder „ab“ und Schnitt weit auseinander: auffällig als Hinweis zeigen. */
   unsure?: boolean;
 }
 
@@ -29,7 +29,11 @@ const StackCardmarketLink: React.FC<StackCardmarketLinkProps> = ({ entry, unsure
       }
       aria-label={unsure ? `${entry.name}: Preis auf Cardmarket nachsehen` : `${entry.name} auf Cardmarket öffnen`}
       title={
-        unsure ? '„ab“ und Schnitt liegen weit auseinander – auf Cardmarket nachsehen' : 'Auf Cardmarket öffnen'
+        !unsure
+          ? 'Auf Cardmarket öffnen'
+          : entry.price?.unclear
+            ? 'Die Preisquelle verwechselt diese Karte – auf Cardmarket nachsehen'
+            : '„ab“ und Schnitt liegen weit auseinander – auf Cardmarket nachsehen'
       }
       className={`inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs font-medium ${
         unsure
