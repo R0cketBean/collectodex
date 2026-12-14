@@ -75,6 +75,9 @@ export const isPriceUnsure = (e: Priced): boolean => {
   return low !== null && price.value >= GAP_MIN && price.value >= low * GAP_FACTOR;
 };
 
+/** Die Preisquelle verwechselt die Karte mit einem anderen Produkt, daher gibt es keinen Preis. */
+export const isPriceUnclear = (e: Priced): boolean => e.ownPrice === undefined && e.price?.unclear === true;
+
 export type SortVerdict = 'valuable' | 'bulk' | 'unpriced' | 'loading';
 
 /** Einstufung einer Karte; die Grenze selbst zählt schon als „lohnt sich“. */

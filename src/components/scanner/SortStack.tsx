@@ -16,6 +16,7 @@ import type { SortPriceBasis } from '../../utils/catalogSettings';
 import { formatShare, META_MIN_SHARE, type MetaUse } from '../../utils/metaUsage';
 import type { StackEntry } from '../../utils/scanStack';
 import {
+  isPriceUnclear,
   isPriceUnsure,
   parseThreshold,
   sortPrice,
@@ -39,6 +40,9 @@ const VERDICT_STYLE: Record<SortVerdict, { label: string; badge: string }> = {
   unpriced: { label: 'ohne Preis', badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' },
   loading: { label: 'Preis lädt …', badge: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400' },
 };
+
+const verdictLabel = (e: StackEntry, verdict: SortVerdict) =>
+  isPriceUnclear(e) ? 'Preis unklar' : VERDICT_STYLE[verdict].label;
 
 const downloadText = (text: string, fileName: string) => {
   const url = window.URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -77,7 +81,7 @@ export const SortVerdictBanner: React.FC<{
     <div role="status" aria-live="polite" className={`mt-3 rounded-xl border-2 px-4 py-3 ${tone}`}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-2xl font-bold uppercase tracking-wide">
-          {verdict === 'valuable' ? 'Lohnt sich' : verdict === 'bulk' ? 'Bulk' : VERDICT_STYLE[verdict].label}
+          {verdict === 'valuable' ? 'Lohnt sich' : verdict === 'bulk' ? 'Bulk' : verdictLabel(entry, verdict)}
         </span>
         <SortPriceField key={entry.key} entry={entry} basis={basis} size="large" onOwnPrice={onOwnPrice} />
       </div>
@@ -86,6 +90,11 @@ export const SortVerdictBanner: React.FC<{
         {entry.variant === 'reverse' ? ' · Reverse Holo' : ''}
       </div>
       <MetaBadge use={metaUse} className="mt-2" />
+      {isPriceUnclear(entry) && (
+        <button type="button" onClick={() => onCheckPrice(entry)} className="mt-2 text-left text-sm font-semibold underline">
+          Die Preisquelle verwechselt diese Karte – auf Cardmarket nachsehen und Preis eintragen
+        </button>
+      )}
       {isPriceUnsure(entry) && (
         <button type="button" onClick={() => onCheckPrice(entry)} className="mt-2 text-sm font-semibold underline">
           „ab“ und Schnitt liegen weit auseinander – auf Cardmarket nachsehen
@@ -261,13 +270,13 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
                   </div>
                 </div>
                 <span className="ml-auto flex-shrink-0 lg:ml-0">
-                  <StackCardmarketLink entry={e} unsure={isPriceUnsure(e)} />
+                  <StackCardmarketLink entry={e} unsure={isPriceUnsure(e) || isPriceUnclear(e)} />
                 </span>
                 {/* Feste Breite, damit die Spalten davor untereinander stehen. In schmalen Fenstern
                     reichen grüner Streifen und Abdunklung, sonst läuft die Zeile über. */}
                 <span className="hidden w-24 flex-shrink-0 justify-end lg:flex">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${style.badge}`}>
-                    {style.label}
+                    {verdictLabel(e, verdict)}
                   </span>
                 </span>
                 <button
