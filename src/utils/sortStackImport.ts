@@ -5,6 +5,7 @@
 // Reine Funktionen ohne React und Browser, damit sie testbar bleiben.
 
 import type { CatalogLang, CatalogVariant } from '../types/models';
+import { isCardCondition, type CardCondition } from './cardCondition';
 import { addToStack, setOwnPrice, setPhoto, stackKey, type NewStackEntry, type StackEntry } from './scanStack';
 import { parseThreshold, SORT_PRICE_LABEL } from './sortStack';
 
@@ -16,6 +17,7 @@ export interface SortCsvRow {
   localId: string;
   lang: CatalogLang;
   variant: CatalogVariant;
+  condition?: CardCondition;
   quantity: number;
   cardId?: string;
   ownPrice?: number;
@@ -109,6 +111,7 @@ export const parseSortCsv = (raw: string): SortCsv | null => {
       result.problems.push({ line, text: [name, setName, localId].filter(Boolean).join(' · '), quantity, reason });
       continue;
     }
+    const condition = get('zustand').toLowerCase();
     const own = get('preisart') === SORT_PRICE_LABEL.own ? parseThreshold(get('stückpreis (eur)')) : null;
     result.rows.push({
       line,
@@ -117,6 +120,7 @@ export const parseSortCsv = (raw: string): SortCsv | null => {
       localId,
       lang,
       variant: get('reverse holo').toLowerCase() === 'ja' ? 'reverse' : 'normal',
+      ...(isCardCondition(condition) ? { condition } : {}),
       quantity,
       ...(get('karten-id') ? { cardId: get('karten-id') } : {}),
       ...(own !== null ? { ownPrice: own } : {}),

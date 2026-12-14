@@ -1,5 +1,6 @@
 // Einstellungen rund um Katalogpreise und Cardmarket-Links (#126, #140).
 
+import { conditionOf, type CardCondition } from './cardCondition';
 import type { CatalogLang, CatalogVariant } from '../types/models';
 
 /** Welcher Cardmarket-Preis als Vergleichs- und Startwert dient. */
@@ -72,9 +73,8 @@ export const coerceCatalogSettings = (raw: unknown): CatalogSettings => {
 };
 
 // Cardmarket-Kennzahlen: Verkäuferland 7 = Deutschland; Sprache 1 = Englisch,
-// 3 = Deutsch, 7 = Japanisch; Mindestzustand 2 = Near Mint, 3 = Excellent.
+// 3 = Deutsch, 7 = Japanisch; Zustände siehe utils/cardCondition.
 const LANGUAGE_ID = { de: '3', en: '1', jp: '7' } as const;
-const CONDITION_ID = { nm: '2', ex: '3' } as const;
 
 /** Query-Teil für Cardmarket-Links, z. B. `sellerCountry=7&language=3&minCondition=2`. */
 export const buildCardmarketFilter = (
@@ -87,7 +87,9 @@ export const buildCardmarketFilter = (
    */
   strictLanguage = false,
   /** Reverse Holo: nur solche Angebote zeigen. Japanische Sets haben keine Reverse-Fassung. */
-  variant: CatalogVariant = 'normal'
+  variant: CatalogVariant = 'normal',
+  /** Zustand dieser Karte; hat Vorrang vor dem eingestellten Mindestzustand. */
+  condition?: CardCondition
 ): string =>
   [
     s.sellerCountry === 'de' ? 'sellerCountry=7' : null,
@@ -96,7 +98,11 @@ export const buildCardmarketFilter = (
       : s.language !== 'all'
         ? `language=${LANGUAGE_ID[s.language]}`
         : null,
-    s.minCondition !== 'all' ? `minCondition=${CONDITION_ID[s.minCondition]}` : null,
+    condition
+      ? `minCondition=${conditionOf(condition).id}`
+      : s.minCondition !== 'all'
+        ? `minCondition=${conditionOf(s.minCondition).id}`
+        : null,
     variant === 'reverse' && cardLanguage !== 'ja' ? 'isReverseHolo=Y' : null,
   ]
     .filter(Boolean)

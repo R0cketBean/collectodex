@@ -10,6 +10,7 @@
 // Reine Funktionen ohne React und Browser, damit sie testbar bleiben.
 
 import type { CatalogVariant } from '../types/models';
+import { conditionOf } from './cardCondition';
 import type { SortPriceBasis } from './catalogSettings';
 import { unitPrice, type StackEntry, type StackPrice } from './scanStack';
 
@@ -159,7 +160,7 @@ const csvNumber = (v: number | null) => (v === null ? '' : v.toFixed(2).replace(
  * Die Karten-ID braucht der Import (utils/sortStackImport).
  */
 export const sortStackCsv = (stack: StackEntry[], threshold: number, basis: SortPriceBasis = 'avg30'): string => {
-  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)', 'Marktpreis (EUR)', 'Karten-ID'];
+  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Zustand', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)', 'Marktpreis (EUR)', 'Karten-ID'];
   const rows = sortByValue(stack, basis).map((e) => {
     const source = sortPrice(e, basis)?.source;
     const price = sortValue(e, basis);
@@ -169,6 +170,7 @@ export const sortStackCsv = (stack: StackEntry[], threshold: number, basis: Sort
       csvCell(e.localId),
       LANG_LABEL[e.lang],
       e.variant === 'reverse' ? 'ja' : 'nein',
+      e.condition ? conditionOf(e.condition).short : '',
       String(e.quantity),
       csvNumber(price),
       csvNumber(price === null ? null : round(price * e.quantity)),
