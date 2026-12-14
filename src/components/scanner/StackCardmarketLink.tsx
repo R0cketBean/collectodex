@@ -7,11 +7,11 @@ import { openExternal } from '../../utils/openExternal';
 import type { StackEntry } from '../../utils/scanStack';
 
 // Direkter Weg aus einer Stapelzeile zur Cardmarket-Seite der Karte: mit
-// Verkäuferland und Mindestzustand aus den Einstellungen, Sprache immer die der
-// gescannten Karte, bei „RH“ nur Reverse Holo. Auf schmalen Fenstern bleibt nur das Symbol.
+// Verkäuferland und Mindestzustand aus den Einstellungen (oder dem gewählten
+// Zustand der Karte), Sprache immer die der gescannten Karte, bei „RH“ nur Reverse Holo. Auf schmalen Fenstern bleibt nur das Symbol.
 
 interface StackCardmarketLinkProps {
-  entry: Pick<StackEntry, 'name' | 'lang' | 'variant' | 'price'>;
+  entry: Pick<StackEntry, 'name' | 'lang' | 'variant' | 'condition' | 'price'>;
   /** Preis unklar oder „ab“ und Schnitt weit auseinander: auffällig als Hinweis zeigen. */
   unsure?: boolean;
 }
@@ -24,7 +24,7 @@ const StackCardmarketLink: React.FC<StackCardmarketLinkProps> = ({ entry, unsure
       type="button"
       onClick={() =>
         openExternal(
-          cardmarketProductUrl(entry.price?.idProduct, entry.name, buildCardmarketFilter(settings, entry.lang, true, entry.variant))
+          cardmarketProductUrl(entry.price?.idProduct, entry.name, buildCardmarketFilter(settings, entry.lang, true, entry.variant, entry.condition))
         )
       }
       aria-label={unsure ? `${entry.name}: Preis auf Cardmarket nachsehen` : `${entry.name} auf Cardmarket öffnen`}

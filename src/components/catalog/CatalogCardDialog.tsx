@@ -10,6 +10,7 @@ import { useWishActions } from '../../hooks/useWishActions';
 import { useWishlist } from '../../hooks/useWishlist';
 import type { CatalogLang, CatalogVariant, Category } from '../../types/models';
 import { cardOwnership, catalogSetKey, linkedItemsByCard } from '../../utils/catalogOwnership';
+import type { CardCondition } from '../../utils/cardCondition';
 import { buildCardmarketFilter } from '../../utils/catalogSettings';
 import { captureRemoved, restoreRemoved } from '../../utils/undo';
 import { wishedVariants, wishKey, type NewWish } from '../../utils/wishlist';
@@ -37,6 +38,8 @@ interface CatalogCardDialogProps {
   /** Eigenes Scan-Foto, falls der Katalog kein Bild hat (Kartenscanner). */
   photo?: string;
   initialVariant?: CatalogVariant;
+  /** Zustand der Karte (Sichten), für den Cardmarket-Link. */
+  condition?: CardCondition;
   /** Sprache der Karte sicher bekannt (Scanner): Cardmarket-Links immer danach filtern. */
   strictLanguage?: boolean;
   /** Nur ansehen: Bestand anzeigen, aber nichts abhaken oder übernehmen (Sichten). */
@@ -55,6 +58,7 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
   englishImage,
   photo,
   initialVariant,
+  condition,
   strictLanguage = false,
   readOnly = false,
   onAdded,
@@ -95,7 +99,7 @@ const CatalogCardDialog: React.FC<CatalogCardDialogProps> = ({
   // Direkt zum Produkt, gefiltert wie die Links neuer Einträge.
   const cardmarketUrl =
     price?.idProduct != null
-      ? cardmarketProductUrl(price.idProduct, card.name, buildCardmarketFilter(settings, lang, strictLanguage, initialVariant))
+      ? cardmarketProductUrl(price.idProduct, card.name, buildCardmarketFilter(settings, lang, strictLanguage, initialVariant, condition))
       : undefined;
 
   const wishOf = (variant: CatalogVariant): NewWish => ({

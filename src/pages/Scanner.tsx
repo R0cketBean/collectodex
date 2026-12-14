@@ -7,7 +7,8 @@ import ScanStack from '../components/scanner/ScanStack';
 import SortStack, { ScanNotice, SortVerdictBanner } from '../components/scanner/SortStack';
 import { useMetaUsage } from '../hooks/useMetaUsage';
 import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
-import { countNote, stackKey, stackTotals, type CountKind, type NewStackEntry, type StackEntry } from '../utils/scanStack';
+import type { CardCondition } from '../utils/cardCondition';
+import { countCard, countNote, stackKey, stackTotals, type CountKind, type NewStackEntry, type StackEntry } from '../utils/scanStack';
 import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
 import { useFeedback } from '../context/FeedbackContext';
 import { useCatalogSettings } from '../hooks/useCatalogSettings';
@@ -83,6 +84,7 @@ interface OpenCard {
   photo?: string;
   lang: CatalogLang;
   variant: CatalogVariant;
+  condition?: CardCondition;
 }
 const readLang = (): CatalogLang => {
   try {
@@ -171,7 +173,8 @@ const Scanner: React.FC = () => {
   // Kamera: Die neue Karte war nicht lesbar – das angezeigte Ergebnis gehört noch zur vorigen.
   const [unreadable, setUnreadable] = useState(false);
   // Zuletzt gezählte Karte: Verrutscht sie nur, zählt die Automatik sie nicht noch einmal.
-  const lastCounted = useRef<string | null>(null);
+  // `key` ist die Zeile, in der sie jetzt liegt (Zustand oder Fassung können sich geändert haben).
+  const lastCounted = useRef<{ card: string; key: string } | null>(null);
   // Was mit der letzten Karte geschah: neu, Anzahl erhöht oder nicht noch einmal gezählt.
   const [count, setCount] = useState<{ key: string; name: string; kind: CountKind; quantity: number } | null>(null);
   const addCollect = stackApi.add;
@@ -181,10 +184,10 @@ const Scanner: React.FC = () => {
   const addEntry = useCallback(
     (entry: NewStackEntry) => {
       const key = stackKey(entry);
-      const before = activeStackRef.current.find((e) => e.key === key)?.quantity ?? 0;
+      const before = countCard(activeStackRef.current, entry);
       const kind = before > 0 ? 'more' : 'new';
       setCount({ key, name: entry.name, kind, quantity: before + 1 });
-      lastCounted.current = `${purposeRef.current}|${key}`;
+      lastCounted.current = { card: `${purposeRef.current}|${key}`, key };
       setHint(
         `„${entry.name}“: ${countNote(kind, before + 1) ?? `liegt im ${purposeRef.current === 'sort' ? 'Sichten-Stapel' : 'Stapel'}`}.`
       );
@@ -234,11 +237,27 @@ const Scanner: React.FC = () => {
 
   // Sichten: Cardmarket-Seite der Karte, immer nach ihrer Sprache gefiltert.
   const checkPrice = (e: StackEntry) =>
-    openExternal(cardmarketProductUrl(e.price?.idProduct, e.name, buildCardmarketFilter(catalogSettings, e.lang, true, e.variant)));
+    openExternal(cardmarketProductUrl(e.price?.idProduct, e.name, buildCardmarketFilter(catalogSettings, e.lang, true, e.variant, e.condition)));
+
+  // Zeile wechselt durch Zustand oder Fassung den Schlüssel: große Anzeige und
+  // Doppelzählungsschutz folgen der Karte.
+  const follow = (from: string, to: string) => {
+    setLastSortKey((k) => (k === from ? to : k));
+    setCount((c) => (c?.key === from ? { ...c, key: to } : c));
+    if (lastCounted.current?.key === from) lastCounted.current = { ...lastCounted.current, key: to };
+  };
+  const changeRow = (key: string, patch: Partial<Pick<StackEntry, 'variant' | 'condition'>>, apply: () => void) => {
+    const entry = activeStack.find((e) => e.key === key);
+    if (!entry) return;
+    apply();
+    follow(key, stackKey({ ...entry, ...patch }));
+  };
+  const changeCondition = (key: string, condition: CardCondition | undefined, single = false) =>
+    changeRow(key, { condition }, () => sortApi.setCondition(key, condition, single));
 
   const variantNow = (): CatalogVariant => (reverseRef.current ? 'reverse' : 'normal');
   const countInStack = (c: RankedCandidate) =>
-    activeStack.find((e) => e.key === stackKey({ cardId: c.cardId, lang, variant: variantNow() }))?.quantity ?? 0;
+    countCard(activeStack, { cardId: c.cardId, lang, variant: variantNow() });
   const bestCount = results[0] ? countInStack(results[0]) : 0;
   const addToStack = useCallback(
     (c: RankedCandidate) => {
@@ -334,10 +353,11 @@ const Scanner: React.FC = () => {
         const card = found.candidates[0];
         const key = stackKey({ cardId: card.cardId, lang: langRef.current, variant: variantNow() });
         const counted = `${purposeRef.current}|${key}`;
-        const present = activeStackRef.current.find((e) => e.key === key);
-        if (auto && lastCounted.current === counted && present) {
-          if (purposeRef.current === 'sort') setLastSortKey(key);
-          setCount({ key, name: card.name, kind: 'repeat', quantity: present.quantity });
+        const last = lastCounted.current?.card === counted ? lastCounted.current : null;
+        const present = last && activeStackRef.current.find((e) => e.key === last.key);
+        if (auto && present) {
+          if (purposeRef.current === 'sort') setLastSortKey(present.key);
+          setCount({ key: present.key, name: card.name, kind: 'repeat', quantity: present.quantity });
           setHint(`„${card.name}“: ${countNote('repeat', present.quantity)}`);
         } else {
           addToStack(card);
@@ -657,7 +677,7 @@ const Scanner: React.FC = () => {
                       }
                     />
                   ) : purpose === 'sort' && lastSorted ? (
-                    <SortVerdictBanner entry={lastSorted} threshold={threshold} basis={catalogSettings.sortPriceBasis} note={countedNote} metaUse={metaUsage.metaOf(lastSorted)} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
+                    <SortVerdictBanner entry={lastSorted} threshold={threshold} basis={catalogSettings.sortPriceBasis} note={countedNote} metaUse={metaUsage.metaOf(lastSorted)} onCondition={(key, c) => changeCondition(key, c, true)} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
                   ) : purpose === 'collect' && count && countedNote ? (
                     <ScanNotice tone="neutral" title={count.name} text={countedNote} />
                   ) : (
@@ -817,7 +837,8 @@ const Scanner: React.FC = () => {
               usage={metaUsage}
               onThreshold={setThreshold}
               onQuantity={sortApi.setQuantity}
-              onVariant={sortApi.setVariant}
+              onVariant={(key, variant) => changeRow(key, { variant }, () => sortApi.setVariant(key, variant))}
+              onCondition={(key, c) => changeCondition(key, c)}
               onOwnPrice={sortApi.setOwnPrice}
               onRemove={sortApi.remove}
               onImport={sortApi.importEntries}
@@ -833,7 +854,7 @@ const Scanner: React.FC = () => {
             <ScanStack
               stack={stack}
               onQuantity={stackApi.setQuantity}
-              onVariant={stackApi.setVariant}
+              onVariant={(key, variant) => changeRow(key, { variant }, () => stackApi.setVariant(key, variant))}
               onRemove={stackApi.remove}
               onRemoveMany={stackApi.removeMany}
               onClear={stackApi.clear}
@@ -851,6 +872,7 @@ const Scanner: React.FC = () => {
           lang={selected.lang}
           photo={selected.photo}
           initialVariant={selected.variant}
+          condition={selected.condition}
           strictLanguage
           readOnly={purpose === 'sort'}
           onAdded={(category, _id, name) => {

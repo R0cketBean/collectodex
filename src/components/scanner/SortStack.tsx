@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownTrayIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ConditionButtons, ConditionSelect } from './ConditionPicker';
 import MetaBadge from './MetaBadge';
 import SortPriceField from './SortPriceField';
 import SortStackImport from './SortStackImport';
@@ -12,6 +13,7 @@ import type { MetaUsage } from '../../hooks/useMetaUsage';
 import { useStackView } from '../../hooks/useStackView';
 import { catalogCardImageSources, formatEur } from '../../services/tcgdex';
 import type { CatalogVariant } from '../../types/models';
+import type { CardCondition } from '../../utils/cardCondition';
 import type { SortPriceBasis } from '../../utils/catalogSettings';
 import { formatShare, META_MIN_SHARE, type MetaUse } from '../../utils/metaUsage';
 import type { StackEntry } from '../../utils/scanStack';
@@ -66,9 +68,11 @@ export const SortVerdictBanner: React.FC<{
   note?: string | null;
   /** Wird die Karte gerade in Turnierdecks gespielt? */
   metaUse?: MetaUse | null;
+  /** Zustand des gerade gescannten Exemplars. */
+  onCondition: (key: string, condition: CardCondition | undefined) => void;
   onOwnPrice: (key: string, price: number | null) => void;
   onCheckPrice: (entry: StackEntry) => void;
-}> = ({ entry, threshold, basis, note, metaUse = null, onOwnPrice, onCheckPrice }) => {
+}> = ({ entry, threshold, basis, note, metaUse = null, onCondition, onOwnPrice, onCheckPrice }) => {
   if (!entry) return null;
   const verdict = sortVerdict(entry, threshold, basis);
   const tone =
@@ -90,6 +94,14 @@ export const SortVerdictBanner: React.FC<{
         {entry.variant === 'reverse' ? ' · Reverse Holo' : ''}
       </div>
       <MetaBadge use={metaUse} className="mt-2" />
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <ConditionButtons name={entry.name} value={entry.condition} onChange={(c) => onCondition(entry.key, c)} />
+        {!isPriceUnsure(entry) && !isPriceUnclear(entry) && (
+          <button type="button" onClick={() => onCheckPrice(entry)} className="text-sm font-semibold underline">
+            Auf Cardmarket ansehen
+          </button>
+        )}
+      </div>
       {isPriceUnclear(entry) && (
         <button type="button" onClick={() => onCheckPrice(entry)} className="mt-2 text-left text-sm font-semibold underline">
           Die Preisquelle verwechselt diese Karte – auf Cardmarket nachsehen und Preis eintragen
@@ -133,6 +145,8 @@ interface SortStackProps {
   onThreshold: (value: number) => void;
   onQuantity: (key: string, quantity: number) => void;
   onVariant: (key: string, variant: CatalogVariant) => void;
+  /** Zustand aller Exemplare der Zeile. */
+  onCondition: (key: string, condition: CardCondition | undefined) => void;
   /** Eigenen Stückpreis setzen; `null` nimmt ihn zurück. */
   onOwnPrice: (key: string, price: number | null) => void;
   onRemove: (key: string) => void;
@@ -143,7 +157,7 @@ interface SortStackProps {
   onOpen: (entry: StackEntry) => void;
 }
 
-const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, onThreshold, onQuantity, onVariant, onOwnPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
+const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, onThreshold, onQuantity, onVariant, onCondition, onOwnPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
   const { notify } = useFeedback();
   const [confirmClear, setConfirmClear] = useState(false);
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
@@ -233,7 +247,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
             const style = VERDICT_STYLE[verdict];
             return (
               // In schmalen Fenstern zweizeilig: oben die Karte, darunter Knöpfe und Preis.
-              <li key={e.key} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-1 pr-4 lg:flex-nowrap ${verdict === 'bulk' ? 'opacity-70' : ''}`}>
+              <li key={e.key} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-1 pr-4 xl:flex-nowrap ${verdict === 'bulk' ? 'opacity-70' : ''}`}>
                 {/* Streifen als eigenes Element: die Trennlinien der Liste überschreiben sonst die Rahmenfarbe. */}
                 <span
                   aria-hidden="true"
@@ -254,7 +268,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
                     fallback={e.photo ? <img src={e.photo} alt="" title="Dein Scan – im Katalog liegt kein Bild vor" className="h-full w-full object-cover" /> : null}
                   />
                 </button>
-                <div className="min-w-0 flex-1 basis-[calc(100%-5rem)] lg:basis-0">
+                <div className="min-w-0 flex-1 basis-[calc(100%-5rem)] xl:basis-0">
                   <div className="flex min-w-0 items-center gap-2">
                     <button
                       type="button"
@@ -269,7 +283,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
                     {LANG_LABEL[e.lang]} · {e.setName} · {e.localId}
                   </div>
                 </div>
-                <span className="ml-auto flex-shrink-0 lg:ml-0">
+                <span className="ml-auto flex-shrink-0 xl:ml-0">
                   <StackCardmarketLink entry={e} unsure={isPriceUnsure(e) || isPriceUnclear(e)} />
                 </span>
                 {/* Feste Breite, damit die Spalten davor untereinander stehen. In schmalen Fenstern
@@ -293,6 +307,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
                 >
                   RH
                 </button>
+                <ConditionSelect name={e.name} value={e.condition} onChange={(c) => onCondition(e.key, c)} />
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
