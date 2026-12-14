@@ -173,16 +173,16 @@ describe('sortStackCsv', () => {
   it('schreibt eine Excel-taugliche Liste, nach Wert sortiert', () => {
     const s = build(
       card('sv01-1', price(0.02), { quantity: 3 }),
-      card('sv01-2', price(1.5, { reverseTrend: 4, reverseLow: 0.1, reverseAvg30: 2.25 }), { variant: 'reverse', name: 'Pikachu; "ex"' }),
+      card('sv01-2', price(1.5, { reverseTrend: 4, reverseLow: 0.1, reverseAvg30: 2.25 }), { variant: 'reverse', condition: 'lp', name: 'Pikachu; "ex"' }),
       card('sv01-3', null, { lang: 'ja' })
     );
     const csv = sortStackCsv(s, 1);
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv.slice(1).split('\r\n')).toEqual([
-      'Name;Set;Nummer;Sprache;Reverse Holo;Anzahl;Stückpreis (EUR);Summe (EUR);Einstufung;Preisart;ab (EUR);Marktpreis (EUR);Karten-ID',
-      '"Pikachu; ""ex""";Karmesin & Purpur;2;DE;ja;1;2,25;2,25;lohnt sich;Ø 30 Tage;0,10;2,25;sv01-2',
-      'Karte sv01-1;Karmesin & Purpur;1;DE;nein;3;0,02;0,06;Bulk;Ø 30 Tage;0,02;0,02;sv01-1',
-      'Karte sv01-3;Karmesin & Purpur;3;JP;nein;1;;;ohne Preis;;;;sv01-3',
+      'Name;Set;Nummer;Sprache;Reverse Holo;Zustand;Anzahl;Stückpreis (EUR);Summe (EUR);Einstufung;Preisart;ab (EUR);Marktpreis (EUR);Karten-ID',
+      '"Pikachu; ""ex""";Karmesin & Purpur;2;DE;ja;LP;1;2,25;2,25;lohnt sich;Ø 30 Tage;0,10;2,25;sv01-2',
+      'Karte sv01-1;Karmesin & Purpur;1;DE;nein;;3;0,02;0,06;Bulk;Ø 30 Tage;0,02;0,02;sv01-1',
+      'Karte sv01-3;Karmesin & Purpur;3;JP;nein;;1;;;ohne Preis;;;;sv01-3',
       '',
     ]);
   });

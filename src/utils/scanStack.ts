@@ -4,6 +4,7 @@
 // später auch in einer mobilen App laufen können (#173).
 
 import type { CatalogLang, CatalogVariant } from '../types/models';
+import { isCardCondition, type CardCondition } from './cardCondition';
 import { pickCatalogPrice, type PriceBasis } from './catalogSettings';
 
 /** Der Scanner zeigt immer das günstigste Angebot („ab“) – das, was ein Stapel mindestens bringt. */
@@ -23,7 +24,7 @@ export interface StackPrice {
 }
 
 export interface StackEntry {
-  /** Karte + Sprache + Fassung; gleiche Karten werden zusammengezählt. */
+  /** Karte + Sprache + Fassung + Zustand; gleiche Karten werden zusammengezählt. */
   key: string;
   cardId: string;
   setId: string;
@@ -35,6 +36,8 @@ export interface StackEntry {
   photo?: string;
   lang: CatalogLang;
   variant: CatalogVariant;
+  /** Beim Sichten gewählter Zustand; ohne gilt der aus den Einstellungen. */
+  condition?: CardCondition;
   quantity: number;
   /** Cardmarket-Preise; `null`, wenn keine bekannt sind, fehlt, solange sie laden. */
   price?: StackPrice | null;
@@ -46,7 +49,14 @@ export interface StackEntry {
 
 export type NewStackEntry = Omit<StackEntry, 'key' | 'quantity'> & { quantity?: number };
 
-export const stackKey = (e: Pick<StackEntry, 'cardId' | 'lang' | 'variant'>) => `${e.lang}:${e.cardId}:${e.variant}`;
+export const stackKey = (e: Pick<StackEntry, 'cardId' | 'lang' | 'variant' | 'condition'>) =>
+  `${e.lang}:${e.cardId}:${e.variant}${e.condition ? `:${e.condition}` : ''}`;
+
+/** Exemplare einer Karte in dieser Fassung über alle Zustände. */
+export const countCard = (stack: StackEntry[], card: Pick<StackEntry, 'cardId' | 'lang' | 'variant'>): number =>
+  stack
+    .filter((e) => e.cardId === card.cardId && e.lang === card.lang && e.variant === card.variant)
+    .reduce((n, e) => n + e.quantity, 0);
 
 /** Fügt eine Karte hinzu; liegt sie schon im Stapel, erhöht sich die Anzahl. Neueste zuerst. */
 export const addToStack = (stack: StackEntry[], entry: NewStackEntry): StackEntry[] => {
@@ -104,6 +114,33 @@ export const setVariant = (stack: StackEntry[], key: string, variant: CatalogVar
       .map((e) => (e.key === nextKey ? { ...e, quantity: e.quantity + entry.quantity } : e));
   }
   return setOwnPrice(stack, key, null).map((e) => (e.key === key ? { ...e, variant, key: nextKey } : e));
+};
+
+/**
+ * Zustand ändern; gibt es die Karte in diesem Zustand schon, werden beide
+ * zusammengelegt. `single` verschiebt nur ein Exemplar (das gerade gescannte).
+ * Ein eigener Preis gilt nur für seinen Zustand. Er bleibt, wenn noch keiner
+ * gewählt war, denn dann gehörte er schon zu diesem Exemplar.
+ */
+export const setCondition = (
+  stack: StackEntry[],
+  key: string,
+  condition: CardCondition | undefined,
+  single = false
+): StackEntry[] => {
+  const entry = stack.find((e) => e.key === key);
+  if (!entry || entry.condition === condition) return stack;
+  const { condition: _old, ownPrice, ...card } = entry;
+  const moved = single ? 1 : entry.quantity;
+  const rest = entry.quantity - moved;
+  const keepPrice = rest === 0 && entry.condition === undefined && ownPrice !== undefined;
+  const next: StackEntry = { ...card, ...(condition ? { condition } : {}), ...(keepPrice ? { ownPrice } : {}), quantity: moved };
+  next.key = stackKey(next);
+  const target = stack.find((e) => e.key === next.key);
+  const merged = target ? { ...next, ...target, quantity: target.quantity + moved } : next;
+  return stack
+    .filter((e) => e !== target)
+    .flatMap((e) => (e !== entry ? [e] : rest > 0 ? [merged, { ...entry, quantity: rest }] : [merged]));
 };
 
 /** Scan-Foto nachtragen; ein schon vorhandenes bleibt. */
@@ -177,6 +214,7 @@ export const parseStack = (raw: unknown): StackEntry[] => {
       ...(str('photo').startsWith('data:image/') ? { photo: str('photo') } : {}),
       lang: r.lang,
       variant,
+      ...(isCardCondition(r.condition) ? { condition: r.condition } : {}),
       quantity,
       price: r.price && typeof r.price === 'object' ? (r.price as StackPrice) : undefined,
       ...(typeof r.ownPrice === 'number' && Number.isFinite(r.ownPrice) && r.ownPrice >= 0 ? { ownPrice: r.ownPrice } : {}),

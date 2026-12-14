@@ -1,3 +1,4 @@
+import { CARD_CONDITIONS, type CardCondition } from './cardCondition';
 import { describe, expect, it } from 'vitest';
 import {
   buildCardmarketFilter,
@@ -88,4 +89,11 @@ describe('pickCatalogPrice', () => {
     expect(pickCatalogPrice({ ...price, avg30: null }, 'avg30')).toBe(10);
     expect(pickCatalogPrice(null, 'trend')).toBeNull();
   });
+});
+
+it('der Zustand der Karte hat im Cardmarket-Filter Vorrang vor der Einstellung', () => {
+  const id = (condition: CardCondition, minCondition: 'nm' | 'all' = 'nm') =>
+    new URLSearchParams(buildCardmarketFilter({ ...DEFAULT_CATALOG_SETTINGS, minCondition }, 'de', true, 'normal', condition)).get('minCondition');
+  expect(CARD_CONDITIONS.map((c) => id(c.code))).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+  expect(id('lp', 'all')).toBe('5');
 });

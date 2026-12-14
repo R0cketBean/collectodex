@@ -86,3 +86,12 @@ describe('importIntoStack', () => {
     expect(next[1].price).toBeUndefined();
   });
 });
+
+describe('Zustand', () => {
+  it('übersteht Export und Import; Unbekanntes gilt als nicht gewählt', () => {
+    const stack = build(card('sv01-001'), card('sv01-001', { condition: 'lp', ownPrice: 0.2 }));
+    const csv = sortStackCsv(stack, 1);
+    expect(parseSortCsv(csv)?.rows.map((r) => [r.condition, r.ownPrice])).toEqual([['lp', 0.2], [undefined, undefined]]);
+    expect(parseSortCsv(csv.replace(';LP;', ';XY;'))?.rows[0].condition).toBeUndefined();
+  });
+});

@@ -91,6 +91,7 @@ export const matchSortRows = async (
       image: card.image,
       lang: row.lang,
       variant: row.variant,
+      ...(row.condition ? { condition: row.condition } : {}),
       quantity: row.quantity,
       ...(row.ownPrice !== undefined ? { ownPrice: row.ownPrice } : {}),
     });

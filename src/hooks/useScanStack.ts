@@ -8,10 +8,12 @@ import {
   setPhoto,
   setPrice,
   setQuantity,
+  setCondition,
   setVariant,
   type NewStackEntry,
   type StackEntry,
 } from '../utils/scanStack';
+import type { CardCondition } from '../utils/cardCondition';
 import { importIntoStack, type ImportedEntry } from '../utils/sortStackImport';
 
 // Stapel des Kartenscanners (#171). Bleibt bis zum Übernehmen oder Leeren
@@ -125,6 +127,11 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
     setQuantity: useCallback((key: string, quantity: number) => setStack((s) => setQuantity(s, key, quantity)), []),
     setVariant: useCallback(
       (key: string, variant: CatalogVariant) => setStack((s) => setVariant(s, key, variant)),
+      []
+    ),
+    setCondition: useCallback(
+      (key: string, condition: CardCondition | undefined, single = false) =>
+        setStack((s) => setCondition(s, key, condition, single)),
       []
     ),
     setOwnPrice: useCallback(
