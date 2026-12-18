@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToStack, parseStack, setOwnPrice, setVariant, type NewStackEntry, type StackEntry, type StackPrice } from './scanStack';
+import { DEFAULT_CATALOG_SETTINGS } from './catalogSettings';
 import { isPriceUnsure, parseThreshold, sortByValue, sortPrice, sortStackCsv, sortTotals, sortVerdict } from './sortStack';
 
 // `avg30` zählt; „ab“ ist absichtlich viel niedriger, der Trend höher.
@@ -76,7 +77,7 @@ describe('Einstellung „ab“', () => {
     expect(sortVerdict(s[1], 1, 'avg30')).toBe('valuable');
     expect(sortByValue(s, 'low').map((e) => e.cardId)).toEqual(['sv01-2', 'sv01-1']);
     expect(sortTotals(s, 1, 'low')).toMatchObject({ valuable: { cards: 1, value: 1 }, bulk: { cards: 1, value: 0.5 } });
-    expect(sortStackCsv(s, 1, 'low')).toContain(';0,50;0,50;Bulk;ab;0,50;3,00;sv01-1\r\n');
+    expect(sortStackCsv(s, 1, 'low')).toContain(';1;0,50;0,50;Bulk;ab;;0,50;6,00;3,00;Preis unsicher;;sv01-1\r\n');
   });
 
   it('nimmt Reverse-„ab“, ohne Angebot den Trend, und lässt dem eigenen Preis Vorrang', () => {
@@ -170,20 +171,36 @@ describe('parseThreshold', () => {
 });
 
 describe('sortStackCsv', () => {
-  it('schreibt eine Excel-taugliche Liste, nach Wert sortiert', () => {
-    const s = build(
+  const stack = () =>
+    build(
       card('sv01-1', price(0.02), { quantity: 3 }),
-      card('sv01-2', price(1.5, { reverseTrend: 4, reverseLow: 0.1, reverseAvg30: 2.25 }), { variant: 'reverse', condition: 'lp', name: 'Pikachu; "ex"' }),
+      card('sv01-2', price(1.5, { reverseTrend: 4, reverseLow: 0.1, reverseAvg30: 2.25, idProduct: 812345 }), {
+        variant: 'reverse',
+        condition: 'lp',
+        name: 'Pikachu; "ex"',
+      }),
       card('sv01-3', null, { lang: 'ja' })
     );
-    const csv = sortStackCsv(s, 1);
+
+  it('schreibt eine Excel-taugliche Liste mit allen Preisen und Links, nach Wert sortiert', () => {
+    const csv = sortStackCsv(stack(), 1);
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv.slice(1).split('\r\n')).toEqual([
-      'Name;Set;Nummer;Sprache;Reverse Holo;Zustand;Anzahl;Stückpreis (EUR);Summe (EUR);Einstufung;Preisart;ab (EUR);Marktpreis (EUR);Karten-ID',
-      '"Pikachu; ""ex""";Karmesin & Purpur;2;DE;ja;LP;1;2,25;2,25;lohnt sich;Ø 30 Tage;0,10;2,25;sv01-2',
-      'Karte sv01-1;Karmesin & Purpur;1;DE;nein;;3;0,02;0,06;Bulk;Ø 30 Tage;0,02;0,02;sv01-1',
-      'Karte sv01-3;Karmesin & Purpur;3;JP;nein;;1;;;ohne Preis;;;;sv01-3',
+      'Name;Cardmarket-Link;Set;Set-Kürzel;Nummer;Sprache;Reverse Holo;Zustand;Anzahl;Stückpreis (EUR);Summe (EUR);Einstufung;Preisart;Eigener Preis (EUR);ab (EUR);Trend (EUR);Ø 30 Tage (EUR);Hinweis;Cardmarket-ID;Karten-ID',
+      '"=HYPERLINK(""https://www.cardmarket.com/de/Pokemon/Products?idProduct=812345&sellerCountry=7&language=3&minCondition=5&isReverseHolo=Y"";""Pikachu; """"ex"""""")";https://www.cardmarket.com/de/Pokemon/Products?idProduct=812345&sellerCountry=7&language=3&minCondition=5&isReverseHolo=Y;Karmesin & Purpur;sv01;2;DE;ja;LP;1;2,25;2,25;lohnt sich;Ø 30 Tage;;0,10;4,00;2,25;Preis unsicher;812345;sv01-2',
+      '"=HYPERLINK(""https://www.cardmarket.com/de/Pokemon/Products/Search?searchString=Karte%20sv01-1"";""Karte sv01-1"")";https://www.cardmarket.com/de/Pokemon/Products/Search?searchString=Karte%20sv01-1;Karmesin & Purpur;sv01;1;DE;nein;;3;0,02;0,06;Bulk;Ø 30 Tage;;0,02;0,04;0,02;;;sv01-1',
+      '"=HYPERLINK(""https://www.cardmarket.com/de/Pokemon/Products/Search?searchString=Karte%20sv01-3"";""Karte sv01-3"")";https://www.cardmarket.com/de/Pokemon/Products/Search?searchString=Karte%20sv01-3;Karmesin & Purpur;sv01;3;JP;nein;;1;;;ohne Preis;;;;;;;;sv01-3',
       '',
     ]);
+  });
+
+  it('nimmt für den Link die eingestellten Cardmarket-Filter', () => {
+    const csv = sortStackCsv(stack(), 1, 'avg30', { ...DEFAULT_CATALOG_SETTINGS, sellerCountry: 'all' });
+    expect(csv).toContain(';https://www.cardmarket.com/de/Pokemon/Products?idProduct=812345&language=3&minCondition=5&isReverseHolo=Y;');
+  });
+
+  it('trägt einen eigenen Preis in seine Spalte ein', () => {
+    const s = setOwnPrice(stack(), 'de:sv01-1:normal', 1.5);
+    expect(sortStackCsv(s, 1)).toContain(';3;1,50;4,50;lohnt sich;eigener Preis;1,50;0,02;0,04;0,02;;;sv01-1\r\n');
   });
 });

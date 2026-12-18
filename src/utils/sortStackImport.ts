@@ -81,6 +81,12 @@ const splitCsv = (text: string, delimiter: string): Array<{ line: number; cells:
   return rows;
 };
 
+/** Name aus `=HYPERLINK("url";"Name")` (unser Export); sonst unverändert. */
+const unlinkName = (cell: string): string => {
+  const m = /^=HYPERLINK\(\s*"(?:[^"]|"")*"\s*[;,]\s*"((?:[^"]|"")*)"\s*\)$/i.exec(cell);
+  return m ? m[1].replace(/""/g, '"') : cell;
+};
+
 const LANGS: Record<string, CatalogLang> = { de: 'de', en: 'en', jp: 'ja', ja: 'ja' };
 const REQUIRED = ['name', 'set', 'nummer', 'sprache', 'anzahl'];
 
@@ -97,7 +103,7 @@ export const parseSortCsv = (raw: string): SortCsv | null => {
   const result: SortCsv = { rows: [], problems: [] };
   for (const { line, cells } of body) {
     const get = (column: string) => cells[columns.indexOf(column)] ?? '';
-    const [name, setName, localId] = [get('name'), get('set'), get('nummer')];
+    const [name, setName, localId] = [unlinkName(get('name')), get('set'), get('nummer')];
     const quantity = /^\d+$/.test(get('anzahl')) ? Number(get('anzahl')) : 0;
     const lang = LANGS[get('sprache').toLowerCase()];
     const reason = !setName || !localId
@@ -112,7 +118,12 @@ export const parseSortCsv = (raw: string): SortCsv | null => {
       continue;
     }
     const condition = get('zustand').toLowerCase();
-    const own = get('preisart') === SORT_PRICE_LABEL.own ? parseThreshold(get('stückpreis (eur)')) : null;
+    // Seit v1.7.2 eigene Spalte; ältere Dateien kennen nur die Preisart.
+    const own = get('eigener preis (eur)')
+      ? parseThreshold(get('eigener preis (eur)'))
+      : get('preisart') === SORT_PRICE_LABEL.own
+        ? parseThreshold(get('stückpreis (eur)'))
+        : null;
     result.rows.push({
       line,
       name,

@@ -32,6 +32,21 @@ describe('parseSortCsv', () => {
     expect(byId['M3-049']).toMatchObject({ lang: 'ja', name: 'ゲンガー' });
   });
 
+  it('liest den Namen aus dem Cardmarket-Link, auch nach dem Speichern in Excel', () => {
+    const head = 'Name;Set;Nummer;Sprache;Reverse Holo;Anzahl;Eigener Preis (EUR);Karten-ID';
+    const csv = parseSortCsv(
+      [
+        head,
+        '"=HYPERLINK(""https://x.test/?a=1"";""Pikachu; """"ex"""""")";Karmesin & Purpur;001;DE;nein;1;;sv01-001',
+        '"=hyperlink(""https://x.test/"", ""Evoli"")";Karmesin & Purpur;002;DE;nein;1;2,5;sv01-002',
+        'Raupy;Karmesin & Purpur;003;DE;nein;1;;sv01-003',
+      ].join('\r\n')
+    );
+    expect(csv?.rows.map((r) => r.name)).toEqual(['Pikachu; "ex"', 'Evoli', 'Raupy']);
+    expect(csv?.rows[1].ownPrice).toBe(2.5);
+    expect(csv?.rows[0]).not.toHaveProperty('ownPrice');
+  });
+
   it('liest Dateien aus v1.3.2; der „ab“-Preis wird kein eigener Preis', () => {
     const csv = parseSortCsv(
       '﻿Name;Set;Nummer;Sprache;Reverse Holo;Anzahl;Stückpreis ab (EUR);Summe (EUR);Einstufung\r\nRaupy;Karmesin & Purpur;088;DE;nein;2;0,02;0,04;Bulk\r\n'

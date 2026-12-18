@@ -6,6 +6,7 @@ import MetaBadge from './MetaBadge';
 import SortPriceField from './SortPriceField';
 import SortStackImport from './SortStackImport';
 import FallbackImage from '../catalog/FallbackImage';
+import { useCatalogSettings } from '../../hooks/useCatalogSettings';
 import StackCardmarketLink from './StackCardmarketLink';
 import StackToolbar from './StackToolbar';
 import { useFeedback } from '../../context/FeedbackContext';
@@ -159,6 +160,7 @@ interface SortStackProps {
 
 const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, onThreshold, onQuantity, onVariant, onCondition, onOwnPrice, onRemove, onImport, onRestore, onClear, onOpen }) => {
   const { notify } = useFeedback();
+  const settings = useCatalogSettings();
   const [confirmClear, setConfirmClear] = useState(false);
   const [thresholdText, setThresholdText] = useState(() => threshold.toFixed(2).replace('.', ','));
   useEffect(() => setThresholdText(threshold.toFixed(2).replace('.', ',')), [threshold]);
@@ -183,7 +185,7 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
   };
 
   const exportCsv = () => {
-    downloadText(sortStackCsv(stack, threshold, basis), `CollectODex-Sichten-${today()}.csv`);
+    downloadText(sortStackCsv(stack, threshold, basis, settings), `CollectODex-Sichten-${today()}.csv`);
     notify('Liste als CSV exportiert');
   };
 

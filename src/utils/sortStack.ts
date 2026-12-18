@@ -11,7 +11,8 @@
 
 import type { CatalogVariant } from '../types/models';
 import { conditionOf } from './cardCondition';
-import type { SortPriceBasis } from './catalogSettings';
+import { buildCardmarketFilter, DEFAULT_CATALOG_SETTINGS, type CatalogSettings, type SortPriceBasis } from './catalogSettings';
+import { cardmarketProductUrl } from '../services/tcgdex';
 import { unitPrice, type StackEntry, type StackPrice } from './scanStack';
 
 /** Vorgabe: ab 1,00 € lohnt sich eine Karte. */
@@ -151,22 +152,64 @@ const VERDICT_LABEL: Record<SortVerdict, string> = {
 
 // Für Excel in Deutschland: Semikolon als Trenner, Komma als Dezimalzeichen.
 const csvCell = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-const csvNumber = (v: number | null) => (v === null ? '' : v.toFixed(2).replace('.', ','));
+const csvNumber = (v: number | null | undefined) => (v == null ? '' : v.toFixed(2).replace('.', ','));
+const formulaText = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 /**
- * Sichten-Stapel als CSV, nach Wert sortiert. Mit BOM, damit Excel Umlaute
- * richtig liest. „Preisart“ sagt, woher der Stückpreis stammt; „ab“ und
- * Marktpreis (30-Tage-Schnitt) stehen unabhängig von der Einstellung daneben.
- * Die Karten-ID braucht der Import (utils/sortStackImport).
+ * Name als Formel `=HYPERLINK("url";"Name")`: In Excel ist der Name dann ein
+ * Link zu Cardmarket. Deutsches Excel erwartet das Semikolon als Trenner der
+ * Argumente; die Zelle steht deshalb in Anführungszeichen. Der Import liest
+ * den Namen wieder heraus (utils/sortStackImport).
  */
-export const sortStackCsv = (stack: StackEntry[], threshold: number, basis: SortPriceBasis = 'avg30'): string => {
-  const header = ['Name', 'Set', 'Nummer', 'Sprache', 'Reverse Holo', 'Zustand', 'Anzahl', 'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'ab (EUR)', 'Marktpreis (EUR)', 'Karten-ID'];
+const nameLink = (name: string, url: string) => `=HYPERLINK(${formulaText(url)};${formulaText(name)})`;
+
+/** Cardmarket-Werte der Fassung; Reverse wie im Stapel nur, wenn es Reverse-Preise gibt. */
+const variantPrices = (e: StackEntry) => {
+  const p = e.price;
+  if (!p) return { trend: null, avg30: null };
+  return e.variant === 'reverse' && p.reverseTrend !== null
+    ? { trend: p.reverseTrend, avg30: p.reverseAvg30 ?? null }
+    : { trend: p.trend, avg30: p.avg30 };
+};
+
+const hint = (e: StackEntry) => (isPriceUnclear(e) ? 'Preis unklar' : isPriceUnsure(e) ? 'Preis unsicher' : '');
+
+type LinkSettings = Pick<CatalogSettings, 'sellerCountry' | 'language' | 'minCondition'>;
+
+/** Derselbe Link wie der Cardmarket-Knopf der Stapelzeile. */
+export const stackCardmarketUrl = (e: StackEntry, settings: LinkSettings = DEFAULT_CATALOG_SETTINGS): string =>
+  cardmarketProductUrl(e.price?.idProduct, e.name, buildCardmarketFilter(settings, e.lang, true, e.variant, e.condition));
+
+export const SORT_CSV_HEADER = [
+  'Name', 'Cardmarket-Link', 'Set', 'Set-Kürzel', 'Nummer', 'Sprache', 'Reverse Holo', 'Zustand', 'Anzahl',
+  'Stückpreis (EUR)', 'Summe (EUR)', 'Einstufung', 'Preisart', 'Eigener Preis (EUR)',
+  'ab (EUR)', 'Trend (EUR)', 'Ø 30 Tage (EUR)', 'Hinweis', 'Cardmarket-ID', 'Karten-ID',
+];
+
+/**
+ * Sichten-Stapel als CSV, nach Wert sortiert, zum Weiterarbeiten in Excel.
+ * Mit BOM, damit Excel Umlaute richtig liest. „Preisart“ sagt, woher der
+ * Stückpreis stammt; „ab“, Trend und Ø 30 Tage stehen unabhängig von der
+ * Einstellung daneben, ohne Ersatzwerte. Der Name ist ein Link zu Cardmarket,
+ * die Spalte „Cardmarket-Link“ hat die Adresse noch einmal als Text (für
+ * Numbers und zum Kopieren). Die Karten-ID braucht der Import.
+ */
+export const sortStackCsv = (
+  stack: StackEntry[],
+  threshold: number,
+  basis: SortPriceBasis = 'avg30',
+  settings: LinkSettings = DEFAULT_CATALOG_SETTINGS
+): string => {
   const rows = sortByValue(stack, basis).map((e) => {
     const source = sortPrice(e, basis)?.source;
     const price = sortValue(e, basis);
+    const url = stackCardmarketUrl(e, settings);
+    const { trend, avg30 } = variantPrices(e);
     return [
-      csvCell(e.name),
+      csvCell(nameLink(e.name, url)),
+      csvCell(url),
       csvCell(e.setName),
+      csvCell(e.setId),
       csvCell(e.localId),
       LANG_LABEL[e.lang],
       e.variant === 'reverse' ? 'ja' : 'nein',
@@ -176,10 +219,14 @@ export const sortStackCsv = (stack: StackEntry[], threshold: number, basis: Sort
       csvNumber(price === null ? null : round(price * e.quantity)),
       VERDICT_LABEL[sortVerdict(e, threshold, basis)],
       source ? SORT_PRICE_LABEL[source] : '',
+      csvNumber(e.ownPrice),
       csvNumber(unitPrice(e)),
-      csvNumber(marketPrice(e.price, e.variant)?.value ?? null),
+      csvNumber(trend),
+      csvNumber(avg30),
+      hint(e),
+      e.price?.idProduct != null ? String(e.price.idProduct) : '',
       csvCell(e.cardId),
     ].join(';');
   });
-  return `\uFEFF${[header.join(';'), ...rows].join('\r\n')}\r\n`;
+  return `\uFEFF${[SORT_CSV_HEADER.join(';'), ...rows].join('\r\n')}\r\n`;
 };
