@@ -196,6 +196,22 @@ const CategoryItemsList: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlightParam]);
 
+  // ?edit=<id> öffnet gleich das Bearbeiten-Fenster, z. B. nach dem
+  // Cardmarket-Import für einen neu angelegten Artikel.
+  const editParam = searchParams.get('edit');
+  useEffect(() => {
+    if (!editParam) return;
+    const target = items.find((i) => i.id === editParam);
+    if (!target) return;
+    setEditingItem(target);
+    setShowItemModal(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+    // Nur auf den edit-Param und das Erscheinen des Eintrags reagieren.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editParam, items]);
+
   // Handhabung der Sortierung
   const handleSort = (attributeId: string) => {
     if (sortBy === attributeId) {
