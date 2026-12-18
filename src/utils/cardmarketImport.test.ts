@@ -146,6 +146,12 @@ describe('orderValues', () => {
       expansion: 'BS',
     });
   });
+
+  it('startet den aktuellen Wert beim Kaufpreis, auch wenn der Katalog einen Trend liefert', () => {
+    const values = orderValues(singles, { line: line({ unitPrice: 4.2 }), date: null, hit: null }, { name: 'Nidoking', currentValue: 9.99 });
+    expect(values.currentValue).toBe(4.2);
+    expect(values.purchasePrice).toBe(4.2);
+  });
 });
 
 describe('applyImport', () => {
@@ -171,6 +177,7 @@ describe('applyImport', () => {
     expect(b.values).toMatchObject({ quantity: 2, purchasePrice: 0.2 });
     expect(created).toMatchObject({ categoryId: 'singles', purchaseOrders: ['72300505'] });
     expect(created.values).toMatchObject({ name: 'Neu', purchasePrice: 2.5 });
+    expect(result.createdItems).toEqual([created]);
     expect(items[0].values.purchasePrice).toBe(0);
   });
 });

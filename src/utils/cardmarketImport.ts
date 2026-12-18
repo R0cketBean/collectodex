@@ -587,7 +587,9 @@ export const orderValues = (
   if (!base.name) values.name = row.hit ? row.hit.name : line.name;
   values.quantity = line.quantity;
   values.purchasePrice = line.unitPrice;
-  if (!('currentValue' in base) || !base.currentValue) values.currentValue = line.unitPrice;
+  // Der bezahlte Preis ist ein belegter Startwert; den Marktwert holt später
+  // die Preisprüfung. Ein Katalog-Trend wäre hier nur geschätzt.
+  values.currentValue = line.unitPrice;
   if (row.date) values.addedDate = row.date;
   if (attrs.has('language') && line.language) values.language = option(languageWord(line.language), attrs.get('language')?.options);
   if (attrs.has('condition') && line.condition)
@@ -611,6 +613,8 @@ export interface ImportResult {
   items: CollectionItem[];
   created: number;
   updated: number;
+  /** Die neu angelegten Einträge, in der Reihenfolge der Bestellzeilen. */
+  createdItems: CollectionItem[];
 }
 
 const withOrder = (item: CollectionItem, orderId: string): string[] =>
@@ -686,5 +690,5 @@ export const applyImport = (
     byId.set(current.id, next);
     updated += 1;
   }
-  return { items: [...items.map((i) => byId.get(i.id) ?? i), ...added], created, updated };
+  return { items: [...items.map((i) => byId.get(i.id) ?? i), ...added], created, updated, createdItems: added };
 };

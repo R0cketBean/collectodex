@@ -44,6 +44,7 @@ import { firstLoadableImage } from '../../utils/imageProbe';
 import { logger } from '../../utils/logger';
 import { RARITY_TONE_CLASS, rarityInfo } from '../../utils/cardmarketRarity';
 import type { CardmarketOrderLine } from '../../services/cardmarketOrder';
+import CreatedItemsDialog from './CreatedItemsDialog';
 import { getPendingImport, setPendingImport } from './pendingImport';
 
 const lookup: CatalogLookup = {
@@ -113,6 +114,8 @@ const CardmarketImport: React.FC = () => {
   const [orders, setOrders] = useState<CardmarketOrder[]>(saved?.orders ?? []);
   const [rows, setRows] = useState<ImportRow[]>(saved?.rows ?? []);
   const [fileErrors, setFileErrors] = useState<string[]>(saved?.fileErrors ?? []);
+  // Nach dem Übernehmen: neu angelegte Einträge, zu denen die App den Sprung anbietet.
+  const [createdItems, setCreatedItems] = useState<CollectionItem[]>([]);
 
   // Solange die Vorschau offen ist, bleibt sie für einen Seitenwechsel erhalten.
   useEffect(() => {
@@ -240,13 +243,23 @@ const CardmarketImport: React.FC = () => {
     const applied = applyImport(previous, rows, drafts, new Date(), categories);
     setItems(applied.items);
     reset();
+    setCreatedItems(applied.createdItems);
     notify(`Cardmarket-Import: ${applied.created} neu angelegt, ${applied.updated} aktualisiert.`, {
       kind: 'success',
-      undo: () => setItems(previous),
+      undo: () => {
+        setCreatedItems([]);
+        setItems(previous);
+      },
     });
   };
 
   const busy = phase === 'reading' || phase === 'applying';
+
+  /** Wechselt zum neuen Eintrag, auf Wunsch gleich ins Bearbeiten-Fenster. */
+  const goToCreated = (item: CollectionItem, edit: boolean) => {
+    setCreatedItems([]);
+    navigate(`/category/${item.categoryId}?${edit ? 'edit' : 'highlight'}=${item.id}`);
+  };
 
   return (
     <div className="bg-white dark:bg-gray-800 p-3 sm:p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
@@ -440,6 +453,15 @@ const CardmarketImport: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {createdItems.length > 0 && (
+        <CreatedItemsDialog
+          items={createdItems}
+          categories={categories}
+          onOpen={goToCreated}
+          onClose={() => setCreatedItems([])}
+        />
       )}
     </div>
   );
