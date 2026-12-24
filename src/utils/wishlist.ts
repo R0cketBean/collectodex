@@ -16,11 +16,13 @@ export interface Wish {
   variant: CatalogVariant;
   /** ISO-Zeitpunkt des Hinzufügens. */
   addedAt: string;
+  /** ISO-Zeitpunkt der letzten Änderung des Zielpreises; fehlt, solange es keine gab. */
+  updatedAt?: string;
   /** Freiwillig: ab diesem Preis ist die Karte interessant. */
   targetPrice?: number;
 }
 
-export type NewWish = Omit<Wish, 'addedAt' | 'targetPrice'>;
+export type NewWish = Omit<Wish, 'addedAt' | 'updatedAt' | 'targetPrice'>;
 
 export const wishKey = (w: Pick<Wish, 'cardId' | 'lang' | 'variant'>): string => stackKey(w);
 
@@ -47,6 +49,7 @@ export const coerceWishlist = (raw: unknown): Wish[] => {
       lang: LANGS.includes(w.lang as CatalogLang) ? (w.lang as CatalogLang) : 'de',
       variant: w.variant === 'reverse' ? 'reverse' : 'normal',
       addedAt: isText(w.addedAt) ? w.addedAt : '',
+      ...(isText(w.updatedAt) ? { updatedAt: w.updatedAt } : {}),
       ...(isPrice(w.targetPrice) ? { targetPrice: w.targetPrice } : {}),
     };
     const key = wishKey(wish);
@@ -75,10 +78,11 @@ export const restoreWishes = (list: Wish[], before: Wish[], keys: string[]): Wis
 };
 
 /** Zielpreis setzen; `null` entfernt ihn. */
-export const setWishTarget = (list: Wish[], key: string, target: number | null): Wish[] =>
+export const setWishTarget = (list: Wish[], key: string, target: number | null, now = new Date()): Wish[] =>
   list.map((w) => {
     if (wishKey(w) !== key) return w;
-    const { targetPrice: _old, ...rest } = w;
+    const { targetPrice: _old, ...unpriced } = w;
+    const rest = { ...unpriced, updatedAt: now.toISOString() };
     return target !== null && isPrice(target) ? { ...rest, targetPrice: target } : rest;
   });
 
@@ -102,4 +106,4 @@ export const isTargetHit = (wish: Pick<Wish, 'targetPrice'>, price: number | nul
 
 /** Für Suche, Filter und Sortierung, die der Stapel des Scanners schon mitbringt. */
 export const wishEntries = (list: Wish[]): StackEntry[] =>
-  list.map(({ addedAt: _a, targetPrice: _t, ...w }) => ({ ...w, key: wishKey(w), quantity: 1 }));
+  list.map(({ addedAt: _a, updatedAt: _u, targetPrice: _t, ...w }) => ({ ...w, key: wishKey(w), quantity: 1 }));

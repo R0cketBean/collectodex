@@ -137,3 +137,40 @@ export const externalizeItemImages = async (items: CollectionItem[]): Promise<Co
     return stored === dataUrl ? null : stored;
   });
 };
+
+/**
+ * Für das Zusammenführen: legt die Bilder übernommener Einträge ab. Bilder, die
+ * am bisherigen Eintrag schon liegen, werden weiterverwendet statt doppelt
+ * gespeichert. `missing` zählt Verweise, zu denen es hier keine Datei gibt.
+ */
+export const adoptImages = async (
+  items: CollectionItem[],
+  taken: Set<string>,
+  before: CollectionItem[]
+): Promise<{ items: CollectionItem[]; missing: number }> => {
+  const read = window.electronAPI?.readImage;
+  const known = new Map(before.map((item) => [item.id, item.images ?? {}]));
+  const load = async (ref: string) => (read ? await read(ref).catch(() => null) : null);
+  let missing = 0;
+  const result: CollectionItem[] = [];
+  for (const item of items) {
+    if (!taken.has(item.id) || !item.images) {
+      result.push(item);
+      continue;
+    }
+    const images: Record<string, string> = {};
+    for (const [slot, value] of Object.entries(item.images)) {
+      const current = known.get(item.id)?.[slot];
+      if (isDataUrl(value)) {
+        images[slot] = current && isImageRef(current) && (await load(current)) === value ? current : await storeImage(value);
+      } else if (isImageRef(value) && value !== current && (await load(value)) === null) {
+        missing += 1;
+        images[slot] = value;
+      } else {
+        images[slot] = value;
+      }
+    }
+    result.push({ ...item, images });
+  }
+  return { items: result, missing };
+};

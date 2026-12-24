@@ -11,24 +11,36 @@ import { useCategoriesData, useCollectionActions } from '../context/CollectionCo
 import { useLoading } from '../context/LoadingContext';
 import { useFeedback } from '../context/FeedbackContext';
 import { wrapBackup, validateBackup } from '../utils/backup';
-import type { StackEntry } from '../utils/scanStack';
-import { loadBackupExtras, restoreBackupExtras } from '../hooks/backupExtras';
-import { externalizeItemImages, inlineItemImages } from '../utils/imageStorage';
+import { countStack } from '../utils/mergeCollection';
+import { loadBackupExtras } from '../hooks/backupExtras';
+import { useCollectionSync, type ApplyResult, type MergePlan, type StackChoices } from '../hooks/useCollectionSync';
+import MergeDialog from '../components/sync/MergeDialog';
+import { inlineItemImages } from '../utils/imageStorage';
 import CardmarketImport from '../components/cardmarket/CardmarketImport';
 import { getPendingImport } from '../components/cardmarket/pendingImport';
+
+const readText = (file: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error ?? new Error('Datei nicht lesbar'));
+    reader.readAsText(file, 'UTF-8');
+  });
 
 const ImportExport: React.FC = () => {
   // Re-Render-Isolation (#18): nur den Categories-Slice + die (stabilen) Actions.
   const categories = useCategoriesData();
   const {
     exportData,
-    importData,
     exportCategoryAsExcel,
     createExcelTemplate,
     exportCollectionAsExcel,
     getItemsByCategoryId,
   } = useCollectionActions();
   const { confirm } = useFeedback();
+  const sync = useCollectionSync();
+  // Eingelesene Sicherung, über die noch entschieden wird.
+  const [plan, setPlan] = useState<MergePlan | null>(null);
   
   const { showLoading, hideLoading } = useLoading();
 
@@ -195,113 +207,114 @@ const ImportExport: React.FC = () => {
     }
   };
   
-  // JSON-Import der gesamten Sammlung
-  const handleJsonImport = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const fileReader = new FileReader();
-    if (event.target.files && event.target.files.length > 0) {
-      showLoading('Lese JSON-Datei...');
-      setIsLoading(true);
-      
-      fileReader.readAsText(event.target.files[0], "UTF-8");
-      
-      fileReader.onload = async (e) => {
+  // JSON-Import: Datei prüfen, dann in der Vorschau entscheiden lassen.
+  const handleJsonImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    setImportError(null);
+    try {
+      await runWithLoading('Lese JSON-Datei...', async (setPhase) => {
+        const text = await readText(file);
+        setPhase('Analysiere Daten...');
+        let parsed: unknown;
         try {
-          if (e.target && e.target.result) {
-            showLoading('Analysiere Daten...');
-            
-            // Kurze Verzögerung für UI-Update
-            await new Promise(resolve => setTimeout(resolve, 100));
-            
-            const jsonStr = e.target.result as string;
-            const parsed = JSON.parse(jsonStr);
-
-            // Struktur validieren, bevor irgendetwas in den State
-            // geschrieben wird — eine versehentlich gewählte fremde oder
-            // kaputte Datei darf die Sammlung nicht beschädigen (#30).
-            const validation = validateBackup(parsed);
-            if (!validation.ok) {
-              hideLoading();
-              setIsLoading(false);
-              setImportError(`Die Datei ist keine gültige Sicherung: ${validation.error}`);
-              return;
-            }
-
-            // Der Import ersetzt die aktuelle Sammlung vollständig —
-            // vorher bestätigen lassen.
-            hideLoading();
-            // Ein voller Stapel soll nicht unbemerkt durch einen älteren Stand ersetzt werden.
-            const current = await loadBackupExtras();
-            const cards = (stack: StackEntry[] = []) => stack.reduce((n, entry) => n + entry.quantity, 0);
-            const replacedStacks = [
-              { name: 'Sammel-Stapel', now: cards(current.scanStack), then: cards(validation.data.scanStack) },
-              { name: 'Sichten-Stapel', now: cards(current.sortStack), then: cards(validation.data.sortStack) },
-            ].filter((s) => s.now > 0 && s.then > 0);
-            const confirmed = await confirm({
-              title: 'Sammlung durch die Sicherung ersetzen?',
-              message: (
-                <>
-                  <p>
-                    Der Import ersetzt deine aktuelle Sammlung ({categories.length} Kategorien) durch die Sicherung (
-                    {validation.data.categories.length} Kategorien, {validation.data.items.length} Einträge).
-                  </p>
-                  {replacedStacks.map((s) => (
-                    <p key={s.name}>
-                      Auch der {s.name} im Kartenscanner wird ersetzt: jetzt {s.now} Karten, in der Sicherung {s.then}.
-                    </p>
-                  ))}
-                  <p>Das lässt sich nicht rückgängig machen.</p>
-                </>
-              ),
-              confirmLabel: 'Sammlung ersetzen',
-              danger: true,
-            });
-            if (!confirmed) {
-              setIsLoading(false);
-              return;
-            }
-
-            showLoading('Importiere Daten in die Sammlung...');
-
-            // Import in separatem Task ausführen, um UI nicht zu blockieren
-            setTimeout(async () => {
-              try {
-                // Mitgelieferte Bilder wieder als Dateien ablegen (#120).
-                const items = await externalizeItemImages(validation.data.items);
-                importData({ ...validation.data, items });
-                // Häkchen, Wunschliste, Stapel: Was die Sicherung nicht kennt, bleibt.
-                const complete = restoreBackupExtras(validation.data);
-                hideLoading();
-                setIsLoading(false);
-                setImportError(
-                  complete ? null : 'Die Sammlung ist importiert, aber der Stapel des Kartenscanners ließ sich nicht speichern.'
-                );
-                setImportSuccess("Die Sammlung wurde erfolgreich importiert.");
-                setTimeout(() => setImportSuccess(null), 3000);
-              } catch (importError) {
-                console.error("Import processing error:", importError);
-                hideLoading();
-                setIsLoading(false);
-                setImportError(`Fehler beim Importieren der Daten: ${(importError as Error).message}`);
-              }
-            }, 300);
-          }
-        } catch (parseError) {
-          console.error("JSON parse error:", parseError);
-          hideLoading();
-          setIsLoading(false);
-          setImportError("Die Datei konnte nicht importiert werden. Ungültiges JSON-Format.");
+          parsed = JSON.parse(text);
+        } catch {
+          setImportError('Die Datei konnte nicht importiert werden. Ungültiges JSON-Format.');
+          return;
         }
-      };
-      
-      fileReader.onerror = () => {
-        console.error("File reading error");
-        hideLoading();
-        setIsLoading(false);
-        setImportError("Fehler beim Lesen der Datei.");
-      };
+        // Struktur validieren, bevor irgendetwas geändert wird — eine
+        // versehentlich gewählte fremde oder kaputte Datei darf die Sammlung
+        // nicht beschädigen (#30).
+        const validation = validateBackup(parsed);
+        if (!validation.ok) {
+          setImportError(`Die Datei ist keine gültige Sicherung: ${validation.error}`);
+          return;
+        }
+        setPlan(await sync.plan(validation));
+      });
+    } catch (error) {
+      console.error('Fehler beim Lesen der Sicherung:', error);
+      setImportError('Fehler beim Lesen der Datei.');
+    } finally {
+      // Dieselbe Datei soll sich noch einmal auswählen lassen.
+      input.value = '';
     }
   };
-  
+
+  const applyImport = async (task: () => Promise<ApplyResult>, done: string) => {
+    try {
+      const { missingImages, stacksSaved } = await runWithLoading('Importiere Daten in die Sammlung...', task);
+      setPlan(null);
+      const problems = [
+        !stacksSaved && 'Der Stapel des Kartenscanners ließ sich nicht speichern.',
+        missingImages > 0 && `${missingImages} Bilder fehlen, weil sie nicht in der Datei waren.`,
+      ].filter(Boolean);
+      flashSuccess(done);
+      if (problems.length > 0) setImportError(problems.join(' '));
+    } catch (error) {
+      console.error('Fehler beim Importieren:', error);
+      setPlan(null);
+      setImportError(`Fehler beim Importieren der Daten: ${(error as Error).message}`);
+    }
+  };
+
+  const handleMerge = (choices: StackChoices) => {
+    if (plan) void applyImport(() => sync.merge(plan, choices), 'Die Sammlung wurde zusammengeführt.');
+  };
+
+  const handleReplace = async () => {
+    if (!plan) return;
+    const { data } = plan.incoming;
+    // Die Vorschau weicht der Rückfrage; bei „Abbrechen“ kommt sie wieder.
+    const pendingPlan = plan;
+    setPlan(null);
+    const confirmed = await confirm({
+      title: 'Sammlung durch die Sicherung ersetzen?',
+      message: (
+        <>
+          <p>
+            Der Import ersetzt deine aktuelle Sammlung ({categories.length} Kategorien) durch die Sicherung (
+            {data.categories.length} Kategorien, {data.items.length} Einträge).
+          </p>
+          {pendingPlan.stacks
+            .filter((s) => s.local.length > 0)
+            .map((s) => (
+              <p key={s.id}>
+                Auch der {s.name} im Kartenscanner wird ersetzt: jetzt {countStack(s.local)} Karten, in der Sicherung{' '}
+                {countStack(s.remote)}.
+              </p>
+            ))}
+        </>
+      ),
+      confirmLabel: 'Sammlung ersetzen',
+      danger: true,
+    });
+    if (!confirmed) {
+      setPlan(pendingPlan);
+      return;
+    }
+    await applyImport(() => sync.replace(pendingPlan.incoming), 'Die Sammlung wurde erfolgreich importiert.');
+  };
+
+  const handleUndoImport = async () => {
+    const confirmed = await confirm({
+      title: 'Letzten Import zurücknehmen?',
+      message: 'Die Sammlung ist danach wieder auf dem Stand direkt vor dem Import. Was du seitdem geändert hast, geht verloren.',
+      confirmLabel: 'Zurücknehmen',
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await sync.undo();
+      flashSuccess('Der Stand vor dem Import ist wiederhergestellt.');
+    } catch (error) {
+      console.error('Fehler beim Zurücknehmen des Imports:', error);
+      setImportError('Der Import ließ sich nicht zurücknehmen.');
+    }
+  };
+
   return (
     <div className="w-full px-4 py-6">
       <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-6">Import / Export</h1>
@@ -435,17 +448,17 @@ const ImportExport: React.FC = () => {
           <div className="mb-6 p-3 sm:p-4 bg-yellow-50 dark:bg-gray-800 rounded-lg border border-yellow-100 dark:border-gray-700">
             <h2 className="text-base sm:text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">Daten importieren</h2>
             <p className="text-sm text-gray-600 dark:text-gray-300 mb-1">
-              Stelle deine Sammlung aus einer vorherigen JSON-Sicherung wieder her.
+              Führe eine JSON-Sicherung mit deiner Sammlung zusammen oder stelle die Sammlung daraus wieder her.
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              <strong>Hinweis:</strong> Ein Import überschreibt eventuell vorhandene Daten. Erstelle vorher eine Sicherung!
+              Vor dem Übernehmen siehst du, was sich ändert. Den letzten Import kannst du hier wieder zurücknehmen.
             </p>
 
             <div className="mt-4">
               <div className="bg-white dark:bg-gray-800 p-3 sm:p-4 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
-                <h3 className="font-medium mb-2 text-sm">JSON Import (Vollständig)</h3>
+                <h3 className="font-medium mb-2 text-sm">JSON Import</h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                  Stellt eine komplette Sicherung inklusive Bilder und Links wieder her.
+                  Übernimmt Einträge samt Bildern und Links, Kategorien, Wunschliste, Häkchen im Katalog und Scanner-Stapel.
                 </p>
                 <div className="mt-2">
                   <label
@@ -465,6 +478,16 @@ const ImportExport: React.FC = () => {
                     disabled={isLoading}
                   />
                 </div>
+                {sync.undoAt && (
+                  <button
+                    type="button"
+                    onClick={handleUndoImport}
+                    disabled={isLoading}
+                    className="mt-3 text-sm text-gray-600 underline hover:text-gray-900 disabled:opacity-50 dark:text-gray-300 dark:hover:text-gray-100"
+                  >
+                    Import vom {new Date(sync.undoAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} zurücknehmen
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -491,6 +514,10 @@ const ImportExport: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+
+      {plan && (
+        <MergeDialog plan={plan} busy={isLoading} onMerge={handleMerge} onReplace={handleReplace} onClose={() => setPlan(null)} />
       )}
     </div>
   );

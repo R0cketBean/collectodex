@@ -89,6 +89,14 @@ const store = new Store({ name: 'collectodex-data' });
 
 const ITEMS_KEY = 'pokemon_collection_items';
 const imagesDir = () => path.join(app.getPath('userData'), 'images');
+// Einträge, deren Bilder das Aufräumen behält: die aktuellen und die vom Stand
+// vor dem letzten Import (#172), damit er sich vollständig zurückholen lässt.
+// Ohne aktuelle Einträge bleibt die Liste leer – dann räumt niemand auf (#143).
+const itemsWithImages = () => {
+  const items = store.get(ITEMS_KEY);
+  const before = store.get('collectodex_before_merge')?.items;
+  return Array.isArray(items) && items.length > 0 && Array.isArray(before) ? [...items, ...before] : items;
+};
 // Kopie der Datendatei von vor der Bildauslagerung (#120); so groß wie die alte Datei.
 const legacyBackupFile = () => path.join(path.dirname(store.path), 'collectodex-data.vor-bildauslagerung.json');
 
@@ -475,7 +483,7 @@ handle('images:read', async (event, ref) => {
 // Bildablage aufräumen (#143). Gezählt wird gegen die gespeicherten Einträge
 // in der Datendatei, nicht gegen das, was das Fenster gerade anzeigt.
 handle('images:usage', async () => {
-  const scan = imageStore.scanImages({ dir: imagesDir(), items: store.get(ITEMS_KEY) });
+  const scan = imageStore.scanImages({ dir: imagesDir(), items: itemsWithImages() });
   let legacyBackupBytes = null;
   try {
     legacyBackupBytes = fs.statSync(legacyBackupFile()).size;
@@ -496,7 +504,7 @@ handle('images:usage', async () => {
 handle('images:cleanup', async () => {
   const result = await imageStore.cleanupOrphans({
     dir: imagesDir(),
-    items: store.get(ITEMS_KEY),
+    items: itemsWithImages(),
     trash: (file) => shell.trashItem(file),
   });
   if (result.failed > 0) {
