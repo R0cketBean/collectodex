@@ -4,6 +4,7 @@
 import React from 'react';
 import type { Category, CollectionItem } from '../../types/models';
 import { primaryButtonClass, secondaryButtonClass } from '../../utils/formStyles';
+import Overlay from '../common/Overlay';
 
 interface Props {
   items: CollectionItem[];
@@ -19,6 +20,7 @@ const CreatedItemsDialog: React.FC<Props> = ({ items, categories, onOpen, onClos
   const single = items.length === 1 ? items[0] : null;
   const categoryName = (item: CollectionItem) => categories.find((c) => c.id === item.categoryId)?.name ?? '';
   return (
+    <Overlay>
     <div
       className="fixed z-20 inset-0 bg-black/40 flex items-center justify-center p-4"
       role="dialog"
@@ -72,6 +74,7 @@ const CreatedItemsDialog: React.FC<Props> = ({ items, categories, onOpen, onClos
         </div>
       </div>
     </div>
+    </Overlay>
   );
 };
 

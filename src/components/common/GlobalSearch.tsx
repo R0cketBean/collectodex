@@ -1,10 +1,11 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MagnifyingGlassIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, PhotoIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useCategoriesData, useCollectionActions, useItemsData } from '../../context/CollectionContext';
 import { buildSearchIndex, searchEntries, type SearchHit } from '../../utils/globalSearch';
 import { getPrimaryImage } from '../../utils/itemImages';
 import { formatEur } from '../../utils/format';
+import { isMobileApp } from '../../utils/platform';
 import { tileSubtitle } from '../items/ItemTileGrid';
 import Thumbnail from './Thumbnail';
 
@@ -109,6 +110,17 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ onClose }) => {
             onChange={(e) => setQuery(e.target.value)}
             className="w-full border-0 bg-transparent py-4 text-base text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-0 dark:text-gray-100 dark:placeholder-gray-500"
           />
+          {/* Ohne Tastatur gibt es kein Esc. */}
+          {isMobileApp() && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Suche schließen"
+              className="-mr-2 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-gray-500 active:bg-gray-100 dark:text-gray-300 dark:active:bg-gray-700"
+            >
+              <XMarkIcon className="h-6 w-6" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {!hasQuery && (
@@ -168,8 +180,8 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ onClose }) => {
           </ul>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-gray-200 px-4 py-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-          <span>↑↓ wählen · ↵ öffnen · Esc schließen</span>
+        <div className="flex items-center justify-between gap-4 border-t border-gray-200 px-4 py-2 text-xs empty:hidden text-gray-500 dark:border-gray-700 dark:text-gray-400">
+          {!isMobileApp() && <span>↑↓ wählen · ↵ öffnen · Esc schließen</span>}
           {hasQuery && total > 0 && (
             <span aria-live="polite">
               {total > hits.length ? `${hits.length} von ${total} Treffern` : total === 1 ? '1 Treffer' : `${total} Treffer`}

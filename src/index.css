@@ -42,3 +42,18 @@ html.cdx-mobile :is(button, a, [role='button']) {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+/* Dialoge füllen den ganzen Bildschirm: Abstand zu Kamera-Insel und Home-Balken. */
+html.cdx-mobile .cdx-overlay > * {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+/* iOS gibt Datumsfeldern eine eigene Mindestbreite, sie ragen sonst aus dem Fenster. */
+html.cdx-mobile input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+html.cdx-mobile input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}

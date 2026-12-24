@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { primaryButtonClass, secondaryButtonClass, selectClass } from '../../utils/formStyles';
 import { countStack, type ListReport, type StackChoice } from '../../utils/mergeCollection';
 import type { MergePlan, StackChoices, StackPlan } from '../../hooks/useCollectionSync';
+import Overlay from '../common/Overlay';
 
 // Vorschau vor dem Einspielen einer Sicherung (#172): Was käme neu dazu, was
 // würde geändert oder gelöscht, und wo haben beide Seiten geändert?
@@ -89,6 +90,7 @@ const MergeDialog: React.FC<MergeDialogProps> = ({ plan, busy, onMerge, onReplac
   };
 
   return (
+    <Overlay>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
@@ -169,6 +171,7 @@ const MergeDialog: React.FC<MergeDialogProps> = ({ plan, busy, onMerge, onReplac
         </div>
       </div>
     </div>
+    </Overlay>
   );
 };
 

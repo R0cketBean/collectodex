@@ -15,6 +15,7 @@ import {
   type CardDetail,
 } from '../../services/tcgdex';
 import { primaryButtonSmallClass, selectClass } from '../../utils/formStyles';
+import Overlay from '../common/Overlay';
 
 // Detailansicht einer Katalogkarte: Bild, Cardmarket-Preise, Bestand und
 // „In Sammlung übernehmen“. Genutzt im Kartenkatalog und im Kartenscanner.
@@ -72,18 +73,20 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
   const categoryName = (item: CollectionItem) =>
     categories.find((c) => c.id === item.categoryId)?.name ?? 'Sammlung';
   return (
+    <Overlay>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={card.name}>
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative w-full max-w-3xl max-h-full overflow-y-auto rounded-lg bg-white dark:bg-gray-800 shadow-xl">
+      <div className="relative flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-xl">
         <button
           onClick={onClose}
           aria-label="Schließen"
-          className="absolute top-3 right-3 rounded-full p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+          className="absolute top-3 right-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-gray-500 shadow hover:bg-gray-100 dark:bg-gray-800/90 dark:text-gray-300 dark:hover:bg-gray-700 md:h-8 md:w-8 md:shadow-none"
         >
           <XMarkIcon className="h-6 w-6" />
         </button>
-        <div className="flex flex-col md:flex-row gap-6 p-6">
-          <div className="relative md:w-1/2 flex-shrink-0">
+        {/* Nur der Inhalt scrollt, damit das Kreuz immer erreichbar bleibt. */}
+        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain p-6 md:flex-row">
+          <div className="relative mx-auto w-3/5 flex-shrink-0 md:mx-0 md:w-1/2">
             <FallbackImage
               sources={catalogCardImageSources(lang, card, setId, 'high', englishImage)}
               alt={card.name}
@@ -296,6 +299,7 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
         </div>
       </div>
     </div>
+    </Overlay>
   );
 };
 

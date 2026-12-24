@@ -20,6 +20,7 @@ import {
   ChevronRightIcon,
 } from '@heroicons/react/24/outline';
 import { ItemImage } from '../../utils/itemImages';
+import Overlay from './Overlay';
 
 interface ImageLightboxProps {
   images: ItemImage[];
@@ -169,6 +170,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
   const multiple = images.length > 1;
 
   return (
+    <Overlay>
     <div
       className="fixed inset-0 z-50 flex flex-col bg-black/90"
       role="dialog"
@@ -308,6 +310,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
         </div>
       )}
     </div>
+    </Overlay>
   );
 };
 

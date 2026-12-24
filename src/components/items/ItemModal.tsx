@@ -10,6 +10,7 @@ import ItemValueTrail from './ItemValueTrail';
 import { parseDateInput } from '../../utils/dateInput';
 import { prepareImageFile, storeImage } from '../../utils/imageStorage';
 import { normalizeLinkUrl } from '../../utils/itemLinks';
+import Overlay from '../common/Overlay';
 
 // Modal-Komponente für das Hinzufügen/Bearbeiten von Items
 interface ItemModalProps {
@@ -475,6 +476,7 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel 
   };
 
   return (
+    <Overlay>
     <div className="fixed z-10 inset-0 overflow-y-auto">
       <div className="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <div className="fixed inset-0 transition-opacity" aria-hidden="true">
@@ -768,6 +770,7 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel 
         />
       )}
     </div>
+    </Overlay>
   );
 };
 
