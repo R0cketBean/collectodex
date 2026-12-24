@@ -17,7 +17,11 @@ export const STORAGE_KEYS = {
   BACKUP_SETTINGS: 'collectodex_backup_settings',
   CATALOG_OWNED: 'collectodex_catalog_owned',
   CATALOG_SETTINGS: 'collectodex_catalog_settings',
-  WISHLIST: 'collectodex_wishlist'
+  WISHLIST: 'collectodex_wishlist',
+  /** Abgleich zwischen Geräten: Löschungen und Zeitpunkte. */
+  SYNC: 'collectodex_sync',
+  /** Stand vor dem letzten Zusammenführen, zum Zurückholen. */
+  BEFORE_MERGE: 'collectodex_before_merge'
 };
 
 // Globale Update-Warteschlange - Verhindert konkurrierende Updates der gleichen Resource

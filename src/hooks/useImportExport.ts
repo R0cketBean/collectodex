@@ -40,6 +40,14 @@ export interface ImportExportApi {
   exportCollectionAsExcel: () => Promise<Blob | null>;
 }
 
+/**
+ * Standardkategorien im Auslieferungszustand. Sie gelten als nie geändert:
+ * Beim Abgleich mit einem frisch eingerichteten Gerät sollen sie keine
+ * angepassten Kategorien überschreiben (#172).
+ */
+export const freshDefaultCategories = (): Category[] =>
+  DEFAULT_CATEGORIES.map((cat) => ({ ...cat, createdAt: new Date(), updatedAt: new Date(0) }));
+
 export function useImportExport(deps: UseImportExportDeps): ImportExportApi {
   const {
     categories,
@@ -244,11 +252,7 @@ export function useImportExport(deps: UseImportExportDeps): ImportExportApi {
 
   const resetToDefaults = () => {
     // Standardkategorien mit Datum-Objekten
-    const defaultCategoriesWithDates = DEFAULT_CATEGORIES.map(cat => ({
-      ...cat,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }));
+    const defaultCategoriesWithDates = freshDefaultCategories();
 
     setCategories(defaultCategoriesWithDates);
     setItems([]);

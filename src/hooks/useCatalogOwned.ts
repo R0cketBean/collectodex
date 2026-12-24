@@ -5,6 +5,8 @@
 import { useSyncExternalStore } from 'react';
 import * as StorageService from '../services/StorageService';
 import { coerceOwnedMap, toggleOwned, type OwnedMap } from '../utils/catalogOwnership';
+import { ownedKey } from '../utils/syncState';
+import { markOwnedChanged } from './syncStore';
 import type { CatalogVariant } from '../types/models';
 
 let state: OwnedMap = {};
@@ -48,6 +50,7 @@ export const replaceCatalogOwned = (next: unknown) => {
 
 export const toggleCatalogOwned = (setId: string, cardId: string, variant: CatalogVariant) => {
   state = toggleOwned(state, setId, cardId, variant);
+  void markOwnedChanged(ownedKey(setId, cardId, variant));
   persist();
   emit();
 };

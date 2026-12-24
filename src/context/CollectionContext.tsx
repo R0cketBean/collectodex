@@ -4,12 +4,11 @@ import {
   CatalogRef, CollectionItem,
   CollectionSummary,
   AttributeDefinition,
-  DEFAULT_CATEGORIES,
   CORE_ATTRIBUTES,
   ValueSnapshot
 } from '../types/models';
 import * as StorageService from '../services/StorageService';
-import { useImportExport } from '../hooks/useImportExport';
+import { freshDefaultCategories, useImportExport } from '../hooks/useImportExport';
 import { useItemValue } from '../hooks/useItemValue';
 import { useCollectionSummary } from '../hooks/useCollectionSummary';
 import { useItems } from '../hooks/useItems';
@@ -201,6 +200,7 @@ export const CollectionProvider: React.FC<CollectionProviderProps> = ({ children
     deleteItem,
     deleteMultipleItems,
     getItemsByCategoryId,
+    deleteItemsByCategory,
     addImageToItem,
     removeImageFromItem,
     addLinkToItem,
@@ -221,7 +221,7 @@ export const CollectionProvider: React.FC<CollectionProviderProps> = ({ children
     addAttributeToCategory,
     updateAttribute,
     deleteAttribute,
-  } = useCategories({ categories, setCategories, setItems });
+  } = useCategories({ categories, setCategories, setItems, deleteItemsByCategory });
 
   // Initialisiere Anwendung mit Standardkategorien, wenn keine vorhanden sind
   useEffect(() => {
@@ -243,11 +243,7 @@ export const CollectionProvider: React.FC<CollectionProviderProps> = ({ children
           setCategories(categoriesWithDates);
         } else {
           // Wenn keine Kategorien vorhanden sind, initialisiere mit Standardkategorien
-          const defaultCategoriesWithDates = DEFAULT_CATEGORIES.map(cat => ({
-            ...cat,
-            createdAt: new Date(),
-            updatedAt: new Date()
-          }));
+          const defaultCategoriesWithDates = freshDefaultCategories();
           setCategories(defaultCategoriesWithDates);
           await StorageService.setData(StorageService.STORAGE_KEYS.CATEGORIES, defaultCategoriesWithDates);
         }

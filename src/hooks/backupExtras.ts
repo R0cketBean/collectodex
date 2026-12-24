@@ -1,6 +1,7 @@
 import type { BackupPayload } from '../utils/backup';
 import { COLLECT_STACK_KEY, loadStack, saveStack, SORT_STACK_KEY } from './useScanStack';
 import { loadCatalogOwned, replaceCatalogOwned } from './useCatalogOwned';
+import { loadSyncState } from './syncStore';
 import { loadWishlist, replaceWishlist } from './useWishlist';
 
 // Was neben Kategorien und Einträgen in jede Sicherung gehört. Eine Stelle für
@@ -13,6 +14,7 @@ export const loadBackupExtras = async (): Promise<BackupExtras> => ({
   wishlist: await loadWishlist(),
   scanStack: loadStack(COLLECT_STACK_KEY),
   sortStack: loadStack(SORT_STACK_KEY),
+  sync: await loadSyncState(),
 });
 
 /**

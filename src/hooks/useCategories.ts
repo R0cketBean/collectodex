@@ -11,11 +11,14 @@ import { Category, CollectionItem, AttributeDefinition } from '../types/models';
 import { logger } from '../utils/logger';
 import { coerceValueToType } from '../utils/attributeValues';
 import * as StorageService from '../services/StorageService';
+import { markDeleted } from './syncStore';
 
 interface UseCategoriesDeps {
   categories: Category[];
   setCategories: React.Dispatch<React.SetStateAction<Category[]>>;
   setItems: React.Dispatch<React.SetStateAction<CollectionItem[]>>;
+  /** Löscht alle Einträge einer Kategorie und merkt sich die Löschung für den Abgleich. */
+  deleteItemsByCategory: (categoryId: string) => void;
 }
 
 export interface CategoriesApi {
@@ -33,6 +36,7 @@ export function useCategories({
   categories,
   setCategories,
   setItems,
+  deleteItemsByCategory,
 }: UseCategoriesDeps): CategoriesApi {
   // Kategorien bei Änderung im Storage persistieren (Datumsfelder normalisiert).
   useEffect(() => {
@@ -141,10 +145,11 @@ export function useCategories({
   
   const deleteCategory = (id: string) => {
     // Entferne die Kategorie
+    void markDeleted('categories', [id]);
     setCategories(prev => prev.filter(cat => cat.id !== id));
 
     // Entferne auch alle Items dieser Kategorie
-    setItems(prev => prev.filter(item => item.categoryId !== id));
+    deleteItemsByCategory(id);
   };
 
   /**
@@ -159,7 +164,9 @@ export function useCategories({
       return prev
         .map(cat => {
           const newOrder = rank.get(cat.id);
-          return newOrder === undefined ? cat : { ...cat, order: newOrder };
+          return newOrder === undefined || newOrder === cat.order
+            ? cat
+            : { ...cat, order: newOrder, updatedAt: new Date() };
         })
         .sort((a, b) => a.order - b.order);
     });

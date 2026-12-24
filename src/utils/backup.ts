@@ -9,6 +9,7 @@
 import type { Category, CollectionItem } from '../types/models';
 import { coerceOwnedMap, type OwnedMap } from './catalogOwnership';
 import { parseStack, type StackEntry } from './scanStack';
+import { coerceSyncState, timeOf, type SyncState } from './syncState';
 import { coerceWishlist, type Wish } from './wishlist';
 
 export const BACKUP_FORMAT_VERSION = 1;
@@ -24,6 +25,8 @@ export interface BackupPayload {
   /** Stapel des Kartenscanners (Sammeln und Sichten); fehlen in älteren Sicherungen und wenn sie leer sind. */
   scanStack?: StackEntry[];
   sortStack?: StackEntry[];
+  /** Löschungen und Zeitpunkte für den Abgleich; fehlen in älteren Sicherungen. */
+  sync?: SyncState;
 }
 
 /** Versionierte Backup-Hülle, wie sie der Export erzeugt. */
@@ -48,11 +51,12 @@ export const wrapBackup = (payload: BackupPayload): BackupEnvelope => ({
     ...(payload.wishlist ? { wishlist: payload.wishlist } : {}),
     ...(payload.scanStack?.length ? { scanStack: payload.scanStack } : {}),
     ...(payload.sortStack?.length ? { sortStack: payload.sortStack } : {}),
+    ...(payload.sync ? { sync: payload.sync } : {}),
   },
 });
 
 export type ValidationResult =
-  | { ok: true; data: BackupPayload }
+  | { ok: true; data: BackupPayload; /** ISO-Zeitpunkt des Exports; `null` bei alten Exporten. */ exportedAt: string | null }
   | { ok: false; error: string };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -120,7 +124,7 @@ export const validateBackup = (parsed: unknown): ValidationResult => {
     return { ok: false, error: 'Die Backup-Struktur ist ungültig.' };
   }
 
-  const { categories, items, catalogOwned, wishlist, scanStack, sortStack } = payload as Record<string, unknown>;
+  const { categories, items, catalogOwned, wishlist, scanStack, sortStack, sync: rawSync } = payload as Record<string, unknown>;
 
   if (!Array.isArray(categories)) {
     return { ok: false, error: 'Im Backup fehlt ein gültiges categories-Array.' };
@@ -136,8 +140,12 @@ export const validateBackup = (parsed: unknown): ValidationResult => {
     .map(coerceItem)
     .filter((i): i is CollectionItem => i !== null);
 
+  const sync = coerceSyncState(rawSync);
+  const { exportedAt } = parsed;
+
   return {
     ok: true,
+    exportedAt: typeof exportedAt === 'string' && timeOf(exportedAt) > 0 ? exportedAt : null,
     data: {
       categories: coercedCategories,
       items: coercedItems,
@@ -145,6 +153,7 @@ export const validateBackup = (parsed: unknown): ValidationResult => {
       ...(Array.isArray(wishlist) ? { wishlist: coerceWishlist(wishlist) } : {}),
       ...(Array.isArray(scanStack) ? { scanStack: parseStack(scanStack) } : {}),
       ...(Array.isArray(sortStack) ? { sortStack: parseStack(sortStack) } : {}),
+      ...(sync ? { sync } : {}),
     },
   };
 };

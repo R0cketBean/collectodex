@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from 'react';
 import * as StorageService from '../services/StorageService';
-import { coerceWishlist, type Wish } from '../utils/wishlist';
+import { coerceWishlist, wishKey, type Wish } from '../utils/wishlist';
+import { markDeleted } from './syncStore';
 
 let state: Wish[] = [];
 let loading: Promise<void> | null = null;
@@ -55,6 +56,8 @@ export const updateWishlist = (change: (list: Wish[]) => Wish[]) => {
   const apply = () => {
     const next = change(state);
     if (next === state) return;
+    const kept = new Set(next.map(wishKey));
+    void markDeleted('wishes', state.map(wishKey).filter((key) => !kept.has(key)));
     state = next;
     persist();
     emit();

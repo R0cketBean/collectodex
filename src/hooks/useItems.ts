@@ -14,6 +14,7 @@ import { CatalogRef, CollectionItem } from '../types/models';
 import { normalizeLinkUrl } from '../utils/itemLinks';
 import { recordValue } from '../utils/valueTrail';
 import * as StorageService from '../services/StorageService';
+import { markDeleted } from './syncStore';
 
 /** Wartezeit, in der mehrere Änderungen zu einem Schreibvorgang zusammenfallen. */
 export const SAVE_DEBOUNCE_MS = 300;
@@ -158,10 +159,11 @@ export function useItems(): ItemsApi {
     );
   };
 
-  const deleteItem = (id: string) => setItems((prev) => prev.filter((item) => item.id !== id));
+  const deleteItem = (id: string) => deleteMultipleItems([id]);
 
   const deleteMultipleItems = (ids: string[]) => {
     if (ids.length === 0) return;
+    void markDeleted('items', ids);
     const idSet = new Set(ids);
     setItems((prev) => prev.filter((item) => !idSet.has(item.id)));
   };
@@ -171,7 +173,7 @@ export function useItems(): ItemsApi {
 
   // Kaskade aus deleteCategory: alle Items einer gelöschten Kategorie entfernen.
   const deleteItemsByCategory = (categoryId: string) =>
-    setItems((prev) => prev.filter((item) => item.categoryId !== categoryId));
+    deleteMultipleItems(getItemsByCategoryId(categoryId).map((item) => item.id));
 
   const addImageToItem = (itemId: string, attributeId: string, imageData: string) =>
     patchItem(itemId, (item) => ({ ...item, images: { ...(item.images || {}), [attributeId]: imageData } }));
