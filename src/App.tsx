@@ -1,9 +1,12 @@
 import React from 'react';
-import { HashRouter as Router, Route, Routes } from 'react-router-dom';
+import { HashRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import { CollectionProvider } from './context/CollectionContext';
 import { LoadingProvider } from './context/LoadingContext';
 import { FeedbackProvider } from './context/FeedbackContext';
 import Layout from './components/layout/Layout';
+import MobileLayout from './mobile/MobileLayout';
+import More from './mobile/More';
+import { isMobileApp } from './utils/platform';
 import LoadingOverlayContainer from './components/common/LoadingOverlayContainer';
 import UpdateNotification from './components/common/UpdateNotification';
 
@@ -21,31 +24,45 @@ import PriceCheck from './pages/PriceCheck';
 import Scanner from './pages/Scanner';
 import Wishlist from './pages/Wishlist';
 
+// Auf dem iPhone gibt es nur die Seiten für unterwegs; CSV, Bestellungen,
+// Statistik und Kategorien bleiben am Mac/PC.
+const mobile = isMobileApp();
+const Frame = mobile ? MobileLayout : Layout;
+
 function App() {
   return (
     <CollectionProvider>
       <LoadingProvider>
         <FeedbackProvider>
         <Router>
-          <Layout>
+          <Frame>
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/category/:categoryId" element={<CategoryItemsList />} />
-              <Route path="/category-management" element={<CategoryManagement />} />
-              <Route path="/import-export" element={<ImportExport />} />
-              <Route path="/statistics" element={<Statistics />} />
               <Route path="/katalog" element={<CardCatalog />} />
-              <Route path="/katalog/verknuepfen" element={<CatalogLinkAssistant />} />
               <Route path="/katalog/:setId" element={<CardCatalogSet />} />
               <Route path="/katalog/:lang/:setId" element={<CardCatalogSet />} />
               <Route path="/wunschliste" element={<Wishlist />} />
-              <Route path="/preis-check" element={<PriceCheck />} />
               <Route path="/scanner" element={<Scanner />} />
               <Route path="/settings" element={<Settings />} />
+              {mobile ? (
+                <>
+                  <Route path="/mehr" element={<More />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </>
+              ) : (
+                <>
+                  <Route path="/category-management" element={<CategoryManagement />} />
+                  <Route path="/import-export" element={<ImportExport />} />
+                  <Route path="/statistics" element={<Statistics />} />
+                  <Route path="/katalog/verknuepfen" element={<CatalogLinkAssistant />} />
+                  <Route path="/preis-check" element={<PriceCheck />} />
+                </>
+              )}
             </Routes>
             <LoadingOverlayContainer />
             <UpdateNotification />
-          </Layout>
+          </Frame>
         </Router>
         </FeedbackProvider>
       </LoadingProvider>

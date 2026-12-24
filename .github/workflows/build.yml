@@ -96,3 +96,35 @@ jobs:
       - name: Starttest
         if: runner.os != 'Linux'
         run: npm run smoke
+
+  ios:
+    name: iPhone-App bauen
+    # Baut die iPhone-App ohne Signatur für den Simulator: Zeigt, ob der Swift-Teil
+    # und der gemeinsame Erkennungskern (native/card-ocr) noch zusammenpassen.
+    runs-on: macos-26
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Oberfläche bauen und ins iPhone-Projekt kopieren
+        run: npm run ios:sync
+        env:
+          CI: true
+
+      - name: iPhone-App bauen (Simulator, unsigniert)
+        run: >
+          xcodebuild build -quiet
+          -project ios/App/App.xcodeproj -scheme App -configuration Debug
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

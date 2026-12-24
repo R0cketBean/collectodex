@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CollectionItem } from '../types/models';
-import { externalizeItemImages, fitWithin, inlineItemImages, isImageRef, storeImage } from './imageStorage';
+import { externalizeItemImages, fitWithin, inlineItemImages, isImageRef, prepareImageFile, storeImage } from './imageStorage';
 
 const DATA = 'data:image/png;base64,AAAA';
 const REF = 'cdx-image://local/abc.png';
@@ -55,5 +55,34 @@ describe('in der App', () => {
     expect(out[0].images).toEqual({ image: DATA, imageBack: 'cdx-image://local/fehlt.png' });
     expect(out[1]).toBe(source[1]);
     expect(source[0].images!.image).toBe(REF);
+  });
+});
+
+describe('Verkleinern', () => {
+  // Apples Web-Ansicht liefert statt WebP ein PNG.
+  const canvasThatKnows = (...types: string[]) => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 10, height: 10 }));
+    const ctx = { drawImage: vi.fn(), fillRect: vi.fn() };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(
+      (type?: string) => `data:${types.includes(type ?? '') ? type : 'image/png'};base64,AA`
+    );
+    return ctx;
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const photo = new Blob(['x'.repeat(200)], { type: 'image/png' });
+
+  it('nimmt WebP, wo es geht', async () => {
+    canvasThatKnows('image/webp', 'image/jpeg');
+    expect(await prepareImageFile(photo)).toBe('data:image/webp;base64,AA');
+  });
+
+  it('nimmt sonst JPEG mit weißem Grund', async () => {
+    const ctx = canvasThatKnows('image/jpeg');
+    expect(await prepareImageFile(photo)).toBe('data:image/jpeg;base64,AA');
+    expect(ctx.fillRect).toHaveBeenCalledOnce();
   });
 });

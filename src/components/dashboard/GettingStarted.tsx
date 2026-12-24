@@ -4,6 +4,7 @@ import { CheckCircleIcon } from '@heroicons/react/24/solid';
 import { useCategoriesData, useItemsData } from '../../context/CollectionContext';
 import { useCatalogOwned } from '../../hooks/useCatalogOwned';
 import { loadBackupSettings } from '../../utils/backupSettings';
+import { isMobileApp } from '../../utils/platform';
 import { onboardingSteps, readOnboardingState, showOnboarding, writeOnboardingState } from '../../utils/onboarding';
 
 // „Erste Schritte“ auf dem Dashboard (#129). Erledigte Schritte haken sich
@@ -42,7 +43,8 @@ const GettingStarted: React.FC = () => {
   );
 
   // Ohne Kategorien sind die Daten noch nicht geladen (danach gibt es mindestens die Vorgaben).
-  if (categories.length === 0 || backupReady === null || !showOnboarding(steps, state)) return null;
+  // Auf dem iPhone fehlen Verwaltung und Sicherung; dort beginnt man mit dem Stand vom Mac/PC.
+  if (isMobileApp() || categories.length === 0 || backupReady === null || !showOnboarding(steps, state)) return null;
 
   const update = (patch: Partial<typeof state>) => {
     const next = { ...state, ...patch };

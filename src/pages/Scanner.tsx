@@ -19,6 +19,7 @@ import type { OcrResult } from '../types/electron';
 import type { CatalogLang, CatalogVariant } from '../types/models';
 import { isConfident, parseScan, type RankedCandidate, type ScanInfo } from '../utils/cardScan';
 import { buildCardmarketFilter } from '../utils/catalogSettings';
+import { isMobileApp } from '../utils/platform';
 import { openExternal } from '../utils/openExternal';
 import { shrinkDataUrl } from '../utils/imageStorage';
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonSmallClass } from '../utils/formStyles';
@@ -38,10 +39,12 @@ type Mode = 'photo' | 'camera';
 const MODE_KEY = 'collectodex_scanner_mode';
 const readMode = (): Mode => {
   try {
-    return localStorage.getItem(MODE_KEY) === 'camera' ? 'camera' : 'photo';
+    const stored = localStorage.getItem(MODE_KEY);
+    if (stored === 'camera' || stored === 'photo') return stored;
   } catch {
-    return 'photo';
+    // Dann gilt die Vorgabe.
   }
+  return isMobileApp() ? 'camera' : 'photo';
 };
 
 const LANG_KEY = 'collectodex_scanner_lang';
@@ -321,6 +324,8 @@ const Scanner: React.FC = () => {
   }, []);
 
   // Dauert das Lesen länger, liegt es fast immer am ersten Laden des Modells.
+  // Nur in der iPhone-Vorabversion angezeigt: Tempo der Texterkennung auf dem Gerät.
+  const [readMs, setReadMs] = useState<number | null>(null);
   const [slowRead, setSlowRead] = useState(false);
   useEffect(() => {
     setSlowRead(false);
@@ -394,7 +399,9 @@ const Scanner: React.FC = () => {
         return 'reading';
       });
       try {
+        const started = performance.now();
         const result = await recognize(dataUrl, langRef.current);
+        setReadMs(performance.now() - started);
         const parsed = parseScan(result.lines);
         // Karte liegt quer oder kopfüber: Kamerabild für die nächsten Karten aufrichten.
         if (result.turn && parsed.number) shot?.turned(result.turn);
@@ -473,10 +480,13 @@ const Scanner: React.FC = () => {
     <div className="py-6">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Kartenscanner</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Scanne eine Karte mit der Kamera – am besten mit dem iPhone – oder lege ein Foto ab. Gelesen werden
-          Kartennummer, Set und Name; die Bilder bleiben auf deinem Mac.
-        </p>
+        {/* Auf dem iPhone zählt der Platz für das Kamerabild. */}
+        {!isMobileApp() && (
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Scanne eine Karte mit der Kamera – am besten mit dem iPhone – oder lege ein Foto ab. Gelesen werden
+            Kartennummer, Set und Name; die Bilder bleiben auf deinem Mac.
+          </p>
+        )}
 
         {available === false && (
           <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
@@ -590,6 +600,12 @@ const Scanner: React.FC = () => {
                     hint && <span className="text-gray-500 dark:text-gray-400">{hint}</span>
                   )}
                 </div>
+                {isMobileApp() && readMs !== null && (
+                  <p className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
+                    Gelesen in {(readMs / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s
+                    {ocr && (ocr.cardDetected ? ' · Kartenrand erkannt' : ' · Kartenrand nicht erkannt')}
+                  </p>
+                )}
                 {preview && (
                   <img
                     src={preview}
@@ -627,8 +643,10 @@ const Scanner: React.FC = () => {
                   ) : (
                     <div className="p-6 text-gray-500 dark:text-gray-400">
                       <PhotoIcon className="mx-auto h-10 w-10" aria-hidden="true" />
-                      <p className="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">Foto hier ablegen</p>
-                      <p className="mt-1 text-xs">oder klicken zum Auswählen (JPEG, PNG, HEIC)</p>
+                      <p className="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                        {isMobileApp() ? 'Foto auswählen' : 'Foto hier ablegen'}
+                      </p>
+                      {!isMobileApp() && <p className="mt-1 text-xs">oder klicken zum Auswählen (JPEG, PNG, HEIC)</p>}
                     </div>
                   )}
                   {busy && (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isMobileApp } from '../utils/platform';
 import {
   ArrowPathIcon,
   SunIcon,
@@ -248,6 +249,8 @@ const Settings: React.FC = () => {
         </div>
       </div>
 
+      {!isMobileApp() && (
+        <>
       {/* Updates */}
       <div className="mt-6 bg-white dark:bg-gray-800 rounded-lg shadow">
         <div className="px-4 py-5 sm:p-6">
@@ -402,6 +405,8 @@ const Settings: React.FC = () => {
           )}
         </div>
       </div>
+        </>
+      )}
 
       {/* Katalog & Preise (#126, #140) */}
       <div className="mt-6 bg-white dark:bg-gray-800 rounded-lg shadow">

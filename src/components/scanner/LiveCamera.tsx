@@ -3,6 +3,7 @@ import { ArrowUturnRightIcon, CameraIcon } from '@heroicons/react/24/outline';
 import { createAutoCapture, toGray } from '../../utils/autoCapture';
 import { coerceZoom, formatZoom, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, zoomCrop } from '../../utils/cameraZoom';
 import { createRotationTracker, rotateSquare } from '../../utils/frameRotation';
+import { isMobileApp } from '../../utils/platform';
 import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyles';
 
 // Kartenscanner, Live-Kamera (#169): zeigt das Kamerabild – am liebsten vom
@@ -74,6 +75,7 @@ const rotatedSize = (w: number, h: number, rotation: Rotation) => (rotation % 18
 const cameraError = (e: unknown) => {
   const name = e instanceof DOMException ? e.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
+    if (isMobileApp()) return 'Kein Zugriff auf die Kamera. Erlaube ihn in den iPhone-Einstellungen unter „Apps“ → „CollectODex“ und öffne den Scanner erneut.';
     return 'Kein Zugriff auf die Kamera. Erlaube ihn in den Systemeinstellungen unter „Datenschutz & Sicherheit“ → „Kamera“ für CollectODex und öffne den Scanner erneut.';
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Keine Kamera gefunden.';
@@ -167,7 +169,8 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
-            ...(id ? { deviceId: { exact: id } } : {}),
+            // Auf dem iPhone selbst: ohne gespeicherte Wahl die Rückkamera.
+            ...(id ? { deviceId: { exact: id } } : isMobileApp() ? { facingMode: { ideal: 'environment' } } : {}),
             // Möglichst hoch aufgelöst: Set-Code und Nummer sind winzig gedruckt.
             width: { ideal: 3840 },
             height: { ideal: 2160 },
@@ -383,8 +386,8 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
         {auto
           ? 'Lege die Karte in den Rahmen und halte still – der Scanner löst von selbst aus. Für die nächste Karte einfach tauschen.'
           : 'Lege die Karte in den Rahmen und klicke auf „Jetzt scannen“.'}{' '}
-        iPhone als Kamera: iPhone in die Nähe des Macs legen (gleiche Apple-ID, WLAN und Bluetooth an), dann erscheint
-        es in der Kameraliste.
+        {!isMobileApp() &&
+          'iPhone als Kamera: iPhone in die Nähe des Macs legen (gleiche Apple-ID, WLAN und Bluetooth an), dann erscheint es in der Kameraliste.'}
       </p>
     </div>
   );

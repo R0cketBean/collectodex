@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { isMobileApp } from '../utils/platform';
 import { Link } from 'react-router-dom';
 import { inputClass, primaryButtonSmallClass } from '../utils/formStyles';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
@@ -81,7 +82,7 @@ const CardCatalog: React.FC = () => {
                 ? `${totals.sets} ${LANG_ADJECTIVE[lang]} Sets · ${totals.cards.toLocaleString('de-DE')} Karten · Preise von Cardmarket`
                 : 'Sets mit Cardmarket-Preisen'}
             </p>
-            {unlinkedCount > 0 && (
+            {unlinkedCount > 0 && !isMobileApp() && (
               <Link
                 to="/katalog/verknuepfen"
                 className="mt-2 inline-block text-sm text-pokemon-blue dark:text-blue-300 hover:underline"
