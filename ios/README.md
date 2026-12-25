@@ -24,4 +24,4 @@ npx cap open ios
 npm run ios:archive
 ```
 
-Baut ein Archiv nach `ios/App/output/`. Die Version kommt aus `package.json`, die Build-Nummer aus Datum und Uhrzeit (UTC), so ist sie bei jedem Hochladen höher. Mit `npm run ios:archive -- --upload` geht das Archiv danach an App Store Connect. Dafür muss die App dort angelegt und das Apple-Konto in Xcode angemeldet sein.
+Baut ein Archiv nach `ios/App/output/`. Die Version kommt aus `package.json`, die Build-Nummer aus Datum und Uhrzeit (UTC), so ist sie bei jedem Hochladen höher. Mit `npm run ios:archive -- --upload` geht das Archiv danach an App Store Connect. Dafür muss die App dort angelegt und das Apple-Konto in Xcode angemeldet sein. Außerdem braucht der Mac ein eigenes Zertifikat „Apple Distribution“ (Xcode → Settings → Accounts → Manage Certificates).
