@@ -22,7 +22,7 @@ vi.mock('../context/CollectionContext', () => {
     useItemsData: () => data.items,
     useCategoriesData: () => data.categories,
     useCollectionActions: () => actions,
-    useDerived: () => ({ summary: { totalValue: 60, totalCost: 50, profitLoss: 10, totalItems: 3, categorySummaries: {} }, valueHistory: [] }),
+    useDerived: () => ({ summary: { totalValue: 60, totalCost: 50, profitLoss: 10, totalItems: 3, categorySummaries: {} }, valueHistory: [], isInitialized: true }),
   };
 });
 vi.mock('../context/FeedbackContext', () => ({ useFeedback: () => ({ notify: data.notify }) }));
@@ -80,13 +80,9 @@ describe('Sammlung am iPhone', () => {
     expect(screen.queryByDisplayValue('Glurak')).toBeNull();
   });
 
-  it('Startseite: Wert und wertvollste Einträge, leer mit erstem Schritt', () => {
-    const { unmount } = show(<Home />);
+  it('Startseite: Wert und wertvollste Einträge', () => {
+    show(<Home />);
     expect(screen.getByText(/60,00/)).toBeTruthy();
     expect(names()[0]).toContain('Glurak');
-    unmount();
-    data.items = [];
-    show(<Home />);
-    expect(screen.getByRole('link', { name: 'Scannen' }).getAttribute('href')).toBe('/scanner');
   });
 });

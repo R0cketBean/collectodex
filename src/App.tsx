@@ -10,6 +10,7 @@ import Collection from './mobile/Collection';
 import Home from './mobile/Home';
 import More from './mobile/More';
 import Stats from './mobile/Stats';
+import ScannerStart from './mobile/ScannerStart';
 import SyncPage from './mobile/SyncPage';
 import { isMobileApp } from './utils/platform';
 import { FolderSyncProvider } from './hooks/useFolderSync';
@@ -50,7 +51,7 @@ function App() {
               <Route path="/katalog/:setId" element={<CardCatalogSet />} />
               <Route path="/katalog/:lang/:setId" element={<CardCatalogSet />} />
               <Route path="/wunschliste" element={<Wishlist />} />
-              <Route path="/scanner" element={<Scanner />} />
+              <Route path="/scanner" element={mobile ? <ScannerStart /> : <Scanner />} />
               <Route path="/settings" element={<Settings />} />
               {mobile ? (
                 <>
