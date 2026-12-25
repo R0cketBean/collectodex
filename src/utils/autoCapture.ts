@@ -8,6 +8,8 @@
 //   Karte). Bereichsweise, weil die Karte in einer Schale nur einen kleinen Teil
 //   des Bilds füllt: Im Mittel ändert ein Wechsel dort fast nichts.
 // War eine Aufnahme unlesbar (Kamera stellt noch scharf), gibt es weitere Versuche.
+// Aus der Hand (iPhone-App) wackelt das Bild immer etwas. Dafür rechnet
+// `handheld` kleine Verschiebungen heraus, bevor verglichen wird.
 // Ohne Abhängigkeit vom Browser, damit es testbar bleibt und später auch in
 // einer mobilen App laufen kann (#173).
 
@@ -49,6 +51,67 @@ export const blockDifference = (a: GrayFrame, b: GrayFrame, width: number) => {
   return max;
 };
 
+/** So weit (in Pixeln) darf das Bild aus der Hand insgesamt verrutscht sein. */
+const MAX_SHIFT = 6;
+/** So weit darf sich ein Pixel zusätzlich bewegt haben (Kippen, Abstand, Bruchteile). */
+const SLACK = 1;
+
+/**
+ * Wie `blockDifference`, aber unempfindlich gegen das Wackeln einer Hand: Erst
+ * wird die Verschiebung gesucht, bei der beide Bilder am besten passen, dann
+ * zählt nur, was auch in der Nachbarschaft kein passendes Pixel findet.
+ * Verglichen wird die Bildmitte; am Rand kommt beim Wackeln Neues ins Bild.
+ */
+export const handheldDifference = (a: GrayFrame, b: GrayFrame, width: number): { difference: number; shift: number } => {
+  if (a.length !== b.length || a.length === 0) return { difference: 255, shift: MAX_SHIFT };
+  const height = a.length / width;
+  const margin = MAX_SHIFT + SLACK;
+  let best = Infinity;
+  let dx = 0;
+  let dy = 0;
+  for (let sy = -MAX_SHIFT; sy <= MAX_SHIFT; sy++) {
+    for (let sx = -MAX_SHIFT; sx <= MAX_SHIFT; sx++) {
+      let sum = 0;
+      for (let y = margin; y < height - margin; y++)
+        for (let x = margin; x < width - margin; x++) sum += Math.abs(a[y * width + x] - b[(y + sy) * width + x + sx]);
+      if (sum < best) {
+        best = sum;
+        dx = sx;
+        dy = sy;
+      }
+    }
+  }
+  /** Abstand eines Pixels zum Helligkeitsbereich der Nachbarschaft im anderen Bild. */
+  const outside = (value: number, other: GrayFrame, cx: number, cy: number) => {
+    let low = 255;
+    let high = 0;
+    for (let y = cy - SLACK; y <= cy + SLACK; y++) {
+      for (let x = cx - SLACK; x <= cx + SLACK; x++) {
+        const v = other[y * width + x];
+        if (v < low) low = v;
+        if (v > high) high = v;
+      }
+    }
+    return Math.max(0, low - value, value - high);
+  };
+  let max = 0;
+  for (let top = margin; top + BLOCK <= height - margin; top += BLOCK / 2) {
+    for (let left = margin; left + BLOCK <= width - margin; left += BLOCK / 2) {
+      let sum = 0;
+      for (let y = top; y < top + BLOCK; y++) {
+        for (let x = left; x < left + BLOCK; x++) {
+          sum += Math.max(
+            outside(a[y * width + x], b, x + dx, y + dy),
+            outside(b[(y + dy) * width + x + dx], a, x, y)
+          );
+        }
+      }
+      max = Math.max(max, sum / (BLOCK * BLOCK));
+    }
+  }
+  return { difference: max, shift: Math.max(Math.abs(dx), Math.abs(dy)) };
+};
+
 /** Standardabweichung der Helligkeit – ein leeres, einfarbiges Bild hat kaum welche. */
 export const frameContrast = (f: GrayFrame) => {
   if (f.length === 0) return 0;
@@ -63,6 +126,8 @@ export const frameContrast = (f: GrayFrame) => {
 export interface AutoCaptureOptions {
   /** Breite der Bilder in Pixeln. */
   width: number;
+  /** Kamera in der Hand statt auf einem Ständer: leichtes Wackeln gilt als ruhig. */
+  handheld?: boolean;
   /** Höchste Abweichung zum vorigen Bild, die noch als „ruhig“ gilt (im Mittel und je Bereich). */
   stillThreshold?: number;
   stillBlockThreshold?: number;
@@ -91,12 +156,15 @@ export interface AutoCapture {
 
 export const createAutoCapture = ({
   width,
+  handheld = false,
   stillThreshold = 4,
   stillBlockThreshold = 12,
-  stillFrames = 4,
-  changeThreshold = 16,
+  // Aus der Hand schneller zugreifen, dafür öfter neu versuchen, falls es verwischt war.
+  stillFrames = handheld ? 2 : 4,
+  // Andere Karten liegen beim Vergleich aus der Hand weit darüber (gemessen ab 65).
+  changeThreshold = handheld ? 24 : 16,
   minContrast = 18,
-  maxRetries = 2,
+  maxRetries = handheld ? 5 : 2,
 }: AutoCaptureOptions): AutoCapture => {
   let previous: GrayFrame | null = null;
   let lastCaptured: GrayFrame | null = null;
@@ -104,17 +172,27 @@ export const createAutoCapture = ({
   let retries = 0;
   let retryPending = false;
 
+  const isQuiet = (frame: GrayFrame, before: GrayFrame) => {
+    if (!handheld) {
+      return (
+        frameDifference(frame, before) <= stillThreshold && blockDifference(frame, before, width) <= stillBlockThreshold
+      );
+    }
+    // Weiter verrutscht heißt: Das Handy ist unterwegs, die Aufnahme würde verwischen.
+    const { difference, shift } = handheldDifference(frame, before, width);
+    return shift <= 2 && difference <= stillBlockThreshold;
+  };
+  const isNewCard = (frame: GrayFrame, last: GrayFrame) =>
+    (handheld ? handheldDifference(frame, last, width).difference : blockDifference(frame, last, width)) >= changeThreshold;
+
   return {
     feed(frame) {
-      const quiet =
-        previous !== null &&
-        frameDifference(frame, previous) <= stillThreshold &&
-        blockDifference(frame, previous, width) <= stillBlockThreshold;
+      const quiet = previous !== null && isQuiet(frame, previous);
       still = quiet ? still + 1 : 0;
       previous = frame;
       if (still < stillFrames) return false;
       if (frameContrast(frame) < minContrast) return false;
-      const changed = !lastCaptured || blockDifference(frame, lastCaptured, width) >= changeThreshold;
+      const changed = !lastCaptured || isNewCard(frame, lastCaptured);
       if (!changed && !retryPending) return false;
       if (changed) retries = 0;
       retryPending = false;
@@ -132,8 +210,8 @@ export const createAutoCapture = ({
       if (retries >= maxRetries) return;
       retries++;
       retryPending = true;
-      // Rund eine Sekunde länger warten: Meist stellt die Kamera noch scharf.
-      still = -4;
+      // Etwas länger warten (am Ständer rund eine Sekunde): Meist stellt die Kamera noch scharf.
+      still = handheld ? -1 : -4;
     },
     remap(transform) {
       previous = previous && transform(previous);

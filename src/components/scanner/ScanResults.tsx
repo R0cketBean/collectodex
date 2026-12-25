@@ -31,6 +31,8 @@ interface ScanResultsProps {
   viewOnly?: boolean;
   /** Sichten: Preis nach dieser Einstellung statt immer „ab“. */
   sortBasis?: SortPriceBasis;
+  /** iPhone: Der beste Treffer steht schon unter dem Kamerabild (ScanStrip). */
+  hideBest?: boolean;
   onOpen: (candidate: RankedCandidate) => void;
   /** Stapel-Modus (#171): Treffer in den Stapel legen. */
   onAddToStack?: (candidate: RankedCandidate) => void;
@@ -44,7 +46,7 @@ const lowOf = (price: PriceSummary, reverse: boolean) =>
 const priceOf = (price: PriceSummary | undefined, reverse: boolean, basis: SortPriceBasis = 'low') =>
   price ? (basisPrice(price, reverse ? 'reverse' : 'normal', basis)?.value ?? null) : undefined;
 
-const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, reverse, viewOnly = false, sortBasis, onOpen, onAddToStack, inStack }) => {
+const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, reverse, viewOnly = false, sortBasis, hideBest = false, onOpen, onAddToStack, inStack }) => {
   const [prices, setPrices] = useState<Record<string, PriceSummary | null>>({});
 
   useEffect(() => {
@@ -110,7 +112,7 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, confident, lang, rev
 
   return (
     <div className="space-y-4">
-      {best && (
+      {best && !hideBest && (
         <div className="relative">
         <button
           type="button"

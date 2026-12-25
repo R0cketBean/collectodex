@@ -1,0 +1,14 @@
+{
+  "appId": "com.collectodex.app",
+  "appName": "CollectODex",
+  "webDir": "build",
+  "loggingBehavior": "none",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

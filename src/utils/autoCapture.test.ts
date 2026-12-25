@@ -123,3 +123,40 @@ describe('createAutoCapture', () => {
     expect(still.map((f) => auto.feed(f)).filter(Boolean)).toHaveLength(1);
   });
 });
+
+// Karte mit Motiv, gesehen von einer Kamera, die um (dx, dy) Pixel verrutscht ist.
+const held = (motif: number, dx: number, dy: number) => {
+  const f = new Uint8Array(48 * 48);
+  for (let y = 0; y < 48; y++) {
+    for (let x = 0; x < 48; x++) {
+      const [u, v] = [x + dx, y + dy];
+      const onCard = u >= 6 && u < 42 && v >= 5 && v < 43;
+      f[y * 48 + x] = onCard ? 120 + 90 * Math.sin((u * (motif + 2)) / 9) * Math.cos((v * (motif + 1)) / 7) : 40;
+    }
+  }
+  return f;
+};
+const WOBBLE = [[0, 0], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+const wobble = (motif: number, n: number) =>
+  Array.from({ length: n }, (_, i) => held(motif, WOBBLE[i % 8][0], WOBBLE[i % 8][1]));
+
+describe('Kamera in der Hand', () => {
+  const shots = (auto: ReturnType<typeof create>, frames: Uint8Array[]) => frames.filter((f) => auto.feed(f)).length;
+
+  it('löst trotz Wackeln aus, wo der Ständer-Modus ewig wartet', () => {
+    expect(shots(create({ width: 48 }), wobble(1, 40))).toBe(0);
+    expect(shots(create({ width: 48, handheld: true }), wobble(1, 40))).toBe(1);
+  });
+
+  it('erkennt die nächste Karte, liest dieselbe aber nicht erneut', () => {
+    const auto = create({ width: 48, handheld: true });
+    expect(shots(auto, wobble(1, 20))).toBe(1);
+    expect(shots(auto, wobble(3, 20))).toBe(1);
+    expect(shots(auto, wobble(3, 20))).toBe(0);
+  });
+
+  it('wartet, solange das Handy unterwegs ist', () => {
+    const moving = Array.from({ length: 12 }, (_, i) => held(1, (i % 2) * 5, 0));
+    expect(shots(create({ width: 48, handheld: true }), moving)).toBe(0);
+  });
+});

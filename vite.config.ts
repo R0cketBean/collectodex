@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { version } from './package.json';
 
 // Content-Security-Policy der fertigen App (#133): Skripte nur aus dem eigenen
 // Paket, Netzwerk nur zu den beiden Bildquellen, zur Katalog-API und
@@ -42,6 +43,7 @@ const contentSecurityPolicy = (): Plugin => ({
 export default defineConfig({
   plugins: [react(), contentSecurityPolicy()],
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(version), __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   server: {
     port: 3000,
     strictPort: true,

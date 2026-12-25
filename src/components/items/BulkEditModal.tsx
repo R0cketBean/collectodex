@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { AttributeDefinition } from '../../types/models';
 import { inputClass, primaryButtonClass, secondaryButtonClass, selectClass } from '../../utils/formStyles';
 import { parseDateInput } from '../../utils/dateInput';
+import Overlay from '../common/Overlay';
 
 // Modal zur Massenbearbeitung: setzt ausgewählte Attribute auf einen
 // gemeinsamen Wert für alle markierten Einträge. Pro Attribut entscheidet ein
@@ -83,6 +84,7 @@ const BulkEditModal: React.FC<BulkEditModalProps> = ({
   };
 
   return (
+    <Overlay>
     <div className="fixed z-10 inset-0 overflow-y-auto">
       <div className="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <div className="fixed inset-0 transition-opacity" aria-hidden="true" onClick={onCancel}>
@@ -215,6 +217,7 @@ const BulkEditModal: React.FC<BulkEditModalProps> = ({
         </div>
       </div>
     </div>
+    </Overlay>
   );
 };
 

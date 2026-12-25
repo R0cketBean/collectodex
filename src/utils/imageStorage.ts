@@ -37,7 +37,21 @@ const readFileAsDataUrl = (file: Blob): Promise<string> =>
   });
 
 /**
- * Verkleinert ein Foto auf höchstens MAX_IMAGE_EDGE und wandelt es in WebP.
+ * Bild als WebP; kann die Web-Ansicht das nicht (Apple liefert dann PNG), als
+ * JPEG – mit weißem Grund, weil JPEG keine Transparenz kennt.
+ */
+const encodeCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, quality: number): string | null => {
+  const webp = canvas.toDataURL('image/webp', quality);
+  if (webp.startsWith('data:image/webp')) return webp;
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const jpeg = canvas.toDataURL('image/jpeg', quality);
+  return jpeg.startsWith('data:image/jpeg') ? jpeg : null;
+};
+
+/**
+ * Verkleinert ein Foto auf höchstens MAX_IMAGE_EDGE und wandelt es in WebP (iPhone: JPEG).
  * Klappt das nicht (unbekanntes Format, kein Canvas), bleibt das Original.
  * Ist das Ergebnis größer als das Original, bleibt ebenfalls das Original.
  */
@@ -53,8 +67,8 @@ export const prepareImageFile = async (file: Blob): Promise<string> => {
     if (!ctx) return original;
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close?.();
-    const resized = canvas.toDataURL('image/webp', WEBP_QUALITY);
-    return resized.startsWith('data:image/webp') && resized.length < original.length ? resized : original;
+    const resized = encodeCanvas(canvas, ctx, WEBP_QUALITY);
+    return resized && resized.length < original.length ? resized : original;
   } catch {
     return original;
   }
@@ -62,7 +76,7 @@ export const prepareImageFile = async (file: Blob): Promise<string> => {
 
 /**
  * Verkleinert ein Bild (als Data-URL) auf höchstens `maxEdge` und liefert es
- * als WebP. null, wenn sich das Bild nicht lesen lässt.
+ * als WebP (iPhone: JPEG). null, wenn sich das Bild nicht lesen lässt.
  */
 export const shrinkDataUrl = async (dataUrl: string, maxEdge: number, quality = 0.8): Promise<string | null> => {
   try {
@@ -76,8 +90,7 @@ export const shrinkDataUrl = async (dataUrl: string, maxEdge: number, quality = 
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close?.();
-    const result = canvas.toDataURL('image/webp', quality);
-    return result.startsWith('data:image/webp') ? result : null;
+    return encodeCanvas(canvas, ctx, quality);
   } catch {
     return null;
   }
