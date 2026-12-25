@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ChunkedList from '../common/ChunkedList';
 import { MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import FallbackImage from '../catalog/FallbackImage';
 import StackCardmarketLink from './StackCardmarketLink';
@@ -107,8 +108,12 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
         onSort={view.setSort}
         priceOf={unitPriceOf}
       />
-      <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-        {view.shown.map((e) => {
+      <ChunkedList
+        items={view.shown}
+        rowHeight={72}
+        className="max-h-[28rem]"
+        listClassName="divide-y divide-gray-100 border-gray-100 dark:divide-gray-700 dark:border-gray-700 [&:not(:first-child)]:border-t"
+        renderItem={(e) => {
           const price = unitPrice(e);
           return (
             <li key={e.key} className="flex items-center gap-3 px-4 py-2">
@@ -191,8 +196,8 @@ const ScanStack: React.FC<ScanStackProps> = ({ stack, onQuantity, onVariant, onR
               </button>
             </li>
           );
-        })}
-      </ul>
+        }}
+      />
 
       <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 px-4 py-3 dark:border-gray-700">
         {target && (

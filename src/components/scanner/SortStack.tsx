@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { isMobileApp } from '../../utils/platform';
+import ChunkedList from '../common/ChunkedList';
 import { Link } from 'react-router-dom';
 import { ArrowDownTrayIcon, MinusIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ConditionButtons, ConditionSelect } from './ConditionPicker';
@@ -242,8 +244,12 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
           priceOf={priceOf}
           metaCount={metaCount}
         />
-        <ul className="max-h-[28rem] divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-          {view.shown.map((e) => {
+        <ChunkedList
+          items={view.shown}
+          rowHeight={isMobileApp() ? 150 : 64}
+          className="max-h-[28rem]"
+          listClassName="divide-y divide-gray-100 border-gray-100 dark:divide-gray-700 dark:border-gray-700 [&:not(:first-child)]:border-t"
+          renderItem={(e) => {
             const price = priceOf(e);
             const verdict = sortVerdict(e, threshold, basis);
             const style = VERDICT_STYLE[verdict];
@@ -345,8 +351,8 @@ const SortStack: React.FC<SortStackProps> = ({ stack, threshold, basis, usage, o
                 </button>
               </li>
             );
-          })}
-        </ul>
+          }}
+        />
         </>
       )}
 
