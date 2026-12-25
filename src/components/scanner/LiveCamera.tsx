@@ -86,7 +86,7 @@ const cameraError = (e: unknown) => {
 const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
   const video = useRef<HTMLVideoElement>(null);
   const sampleCanvas = useRef<HTMLCanvasElement | null>(null);
-  const autoCapture = useRef(createAutoCapture({ width: SAMPLE }));
+  const autoCapture = useRef(createAutoCapture({ width: SAMPLE, handheld: isMobileApp() }));
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   // Gewünschte Kamera (Wechsel startet neu) und die tatsächlich laufende.
   const [deviceId, setDeviceId] = useState<string | null>(readStoredDevice);
@@ -383,9 +383,11 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
         </label>
       </div>
       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        {auto
+        {auto && isMobileApp()
+          ? 'Halte das iPhone so, dass die Karte den Rahmen füllt. Es löst von selbst aus, leichtes Wackeln macht nichts.'
+          : auto
           ? 'Lege die Karte in den Rahmen und halte still – der Scanner löst von selbst aus. Für die nächste Karte einfach tauschen.'
-          : 'Lege die Karte in den Rahmen und klicke auf „Jetzt scannen“.'}{' '}
+          : `Lege die Karte in den Rahmen und ${isMobileApp() ? 'tippe' : 'klicke'} auf „Jetzt scannen“.`}{' '}
         {!isMobileApp() &&
           'iPhone als Kamera: iPhone in die Nähe des Macs legen (gleiche Apple-ID, WLAN und Bluetooth an), dann erscheint es in der Kameraliste.'}
       </p>
