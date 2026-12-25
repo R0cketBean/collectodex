@@ -23,6 +23,7 @@ import {
   HeartIcon,
 } from '@heroicons/react/24/outline';
 import { useCategoriesData } from '../../context/CollectionContext';
+import FolderSyncNotice from '../sync/FolderSyncNotice';
 import GlobalSearch, { searchShortcutLabel } from '../common/GlobalSearch';
 import { usePendingImport } from '../cardmarket/pendingImport';
 
@@ -316,6 +317,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         <main ref={mainRef} className="flex-1 relative z-0 overflow-y-auto focus:outline-none">
           <div className="py-6">
             <div className="w-full px-4 sm:px-6 md:px-8">
+              <FolderSyncNotice />
               {children}
             </div>
           </div>

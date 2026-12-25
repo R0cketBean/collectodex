@@ -66,7 +66,7 @@ interface CollectionContextType {
   
   // Datenverwaltung
   exportData: () => { categories: Category[], items: CollectionItem[] };
-  importData: (data: { categories: Category[], items: CollectionItem[] }) => void;
+  importData: (data: { categories: Category[], items: CollectionItem[] }) => Promise<void>;
   resetToDefaults: () => void;
   
   // Excel-Funktionen
@@ -80,7 +80,10 @@ interface CollectionContextType {
 // werden. So re-rendern Consumer künftig nur noch auf die Daten, die sie
 // tatsächlich lesen. Die reinen Daten-Slices ändern sich bei Mutationen, die
 // Funktionen werden referenz-stabil gehalten (siehe Provider, latest-ref).
-type DerivedValue = Pick<CollectionContextType, 'summary' | 'valueHistory'>;
+type DerivedValue = Pick<CollectionContextType, 'summary' | 'valueHistory'> & {
+  /** Der gespeicherte Stand ist geladen. */
+  isInitialized: boolean;
+};
 type CollectionActions = Omit<
   CollectionContextType,
   'categories' | 'items' | 'summary' | 'valueHistory'
@@ -405,8 +408,8 @@ export const CollectionProvider: React.FC<CollectionProviderProps> = ({ children
   // Abgeleitete Daten als ein memoisierter Slice — ändert sich nur, wenn
   // summary oder valueHistory tatsächlich neu sind.
   const derived = useMemo<DerivedValue>(
-    () => ({ summary, valueHistory }),
-    [summary, valueHistory]
+    () => ({ summary, valueHistory, isInitialized }),
+    [summary, valueHistory, isInitialized]
   );
 
   // Ein Provider, vier Slices. Datenwerte werden ROH durchgereicht (nicht in ein

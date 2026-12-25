@@ -19,6 +19,7 @@
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		A1C0DE000000000000000011 /* LocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000001 /* LocalStore.swift */; };
 		A1C0DE000000000000000012 /* NativePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000002 /* NativePlugin.swift */; };
+		A1C0DE0000000000000000A2 /* SyncFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE0000000000000000A1 /* SyncFolder.swift */; };
 		A1C0DE000000000000000013 /* CardRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000003 /* CardRecognition.swift */; };
 /* End PBXBuildFile section */
 
@@ -36,6 +37,7 @@
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A1C0DE000000000000000001 /* LocalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocalStore.swift"; sourceTree = "<group>"; };
 		A1C0DE000000000000000002 /* NativePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativePlugin.swift"; sourceTree = "<group>"; };
+		A1C0DE0000000000000000A1 /* SyncFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyncFolder.swift"; sourceTree = "<group>"; };
 		A1C0DE000000000000000003 /* CardRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CardRecognition.swift; path = "../../../native/card-ocr/CardRecognition.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -76,6 +78,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A1C0DE000000000000000003 /* CardRecognition.swift */,
 				A1C0DE000000000000000002 /* NativePlugin.swift */,
+				A1C0DE0000000000000000A1 /* SyncFolder.swift */,
 				A1C0DE000000000000000001 /* LocalStore.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -174,6 +177,7 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				A1C0DE000000000000000013 /* CardRecognition.swift in Sources */,
 				A1C0DE000000000000000012 /* NativePlugin.swift in Sources */,
+				A1C0DE0000000000000000A2 /* SyncFolder.swift in Sources */,
 				A1C0DE000000000000000011 /* LocalStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -115,6 +115,7 @@
       "public/electron.js",
       "public/preload.js",
       "public/imageStore.js",
+      "public/syncFolder.js",
       "public/security.js",
       "public/errorLog.js",
       "public/cardOcr.js",

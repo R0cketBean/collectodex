@@ -9,6 +9,7 @@ import {
   RectangleStackIcon,
 } from '@heroicons/react/24/outline';
 import GlobalSearch from '../components/common/GlobalSearch';
+import FolderSyncNotice from '../components/sync/FolderSyncNotice';
 import { CardMark, headerButtonClass, headerColor, headerMarkClass, HeaderSlot } from './PageHeader';
 
 // Rahmen der iPhone-App: Kopf (Inhalt kommt von der Seite, siehe PageHeader), Inhalt, darunter eine feste Leiste mit fünf Punkten.
@@ -19,7 +20,7 @@ const TABS = [
   { name: 'Sammlung', href: '/sammlung', icon: ArchiveBoxIcon, also: ['/category', '/wunschliste'] },
   { name: 'Scanner', href: '/scanner', icon: CameraIcon, also: [] },
   { name: 'Katalog', href: '/katalog', icon: RectangleStackIcon, also: [] },
-  { name: 'Mehr', href: '/mehr', icon: EllipsisHorizontalCircleIcon, also: ['/settings'] },
+  { name: 'Mehr', href: '/mehr', icon: EllipsisHorizontalCircleIcon, also: ['/settings', '/abgleich'] },
 ];
 
 const isActive = (path: string, tab: (typeof TABS)[number]) =>
@@ -48,6 +49,7 @@ const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
       {/* Den Seitenabstand bringen die meisten Seiten selbst mit. */}
       <main ref={mainRef} className="relative z-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 pb-6 pt-3">
+        <FolderSyncNotice />
         <HeaderSlot.Provider value={slot}>{children}</HeaderSlot.Provider>
       </main>
 

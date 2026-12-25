@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PageHeader from '../mobile/PageHeader';
 import { isMobileApp } from '../utils/platform';
+import FolderSyncSection from '../components/sync/FolderSyncSection';
 import {
   ArrowPathIcon,
   SunIcon,
@@ -252,6 +253,13 @@ const Settings: React.FC = () => {
 
       {!isMobileApp() && (
         <>
+      <section className="mt-6 bg-white dark:bg-gray-800 rounded-lg shadow">
+        <div className="px-4 py-5 sm:p-6">
+          <h2 className="text-base sm:text-lg font-medium text-gray-900 dark:text-gray-100">Abgleich mit iPhone und anderen Rechnern</h2>
+          <FolderSyncSection />
+        </div>
+      </section>
+
       {/* Updates */}
       <div className="mt-6 bg-white dark:bg-gray-800 rounded-lg shadow">
         <div className="px-4 py-5 sm:p-6">

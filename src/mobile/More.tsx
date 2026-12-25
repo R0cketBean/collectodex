@@ -1,16 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ChartBarIcon, ChevronRightIcon, Cog6ToothIcon, HeartIcon } from '@heroicons/react/24/outline';
+import { ArrowsRightLeftIcon, ChartBarIcon, ChevronRightIcon, Cog6ToothIcon, HeartIcon } from '@heroicons/react/24/outline';
 import PageHeader from './PageHeader';
 import { rowListClass } from './ui';
 
 const LINKS = [
+  { name: 'Abgleich mit Mac und PC', href: '/abgleich', icon: ArrowsRightLeftIcon },
   { name: 'Wunschliste', href: '/wunschliste', icon: HeartIcon },
   { name: 'Statistik', href: '/statistik', icon: ChartBarIcon },
   { name: 'Einstellungen', href: '/settings', icon: Cog6ToothIcon },
 ];
 
-/** Fünfter Punkt der unteren Leiste. Der Abgleich mit dem Mac/PC kommt hier dazu. */
+/** Fünfter Punkt der unteren Leiste. */
 const More: React.FC = () => (
   <div className="px-2">
     <PageHeader title="Mehr" />
@@ -26,8 +27,7 @@ const More: React.FC = () => (
       ))}
     </ul>
     <p className="mt-4 px-1 text-sm text-gray-500 dark:text-gray-400">
-      Vorabversion {__APP_VERSION__}, Stand {new Date(__BUILD_TIME__).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}. Der Abgleich mit Mac und PC
-      fehlt hier noch.
+      Vorabversion {__APP_VERSION__}, Stand {new Date(__BUILD_TIME__).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}
     </p>
   </div>
 );

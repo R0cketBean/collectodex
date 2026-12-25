@@ -1,5 +1,5 @@
 import type { BackupPayload } from '../utils/backup';
-import { COLLECT_STACK_KEY, loadStack, saveStack, SORT_STACK_KEY } from './useScanStack';
+import { COLLECT_STACK_KEY, loadStack, replaceStack, SORT_STACK_KEY } from './useScanStack';
 import { loadCatalogOwned, replaceCatalogOwned } from './useCatalogOwned';
 import { loadSyncState } from './syncStore';
 import { loadWishlist, replaceWishlist } from './useWishlist';
@@ -25,7 +25,7 @@ export const loadBackupExtras = async (): Promise<BackupExtras> => ({
 export const restoreBackupExtras = (data: BackupExtras): boolean => {
   if (data.catalogOwned) replaceCatalogOwned(data.catalogOwned);
   if (data.wishlist) replaceWishlist(data.wishlist);
-  const scan = !data.scanStack?.length || saveStack(COLLECT_STACK_KEY, data.scanStack);
-  const sort = !data.sortStack?.length || saveStack(SORT_STACK_KEY, data.sortStack);
+  const scan = !data.scanStack?.length || replaceStack(COLLECT_STACK_KEY, data.scanStack);
+  const sort = !data.sortStack?.length || replaceStack(SORT_STACK_KEY, data.sortStack);
   return scan && sort;
 };

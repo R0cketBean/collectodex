@@ -22,6 +22,7 @@ import {
   summarizePricing,
 } from '../../services/tcgdex';
 import type { CollectionItem } from '../../types/models';
+import { captureChanged, restoreChanged } from '../../utils/undo';
 import { buildCatalogItem } from '../../utils/catalogItem';
 import { buildCardmarketFilter, pickCatalogPrice } from '../../utils/catalogSettings';
 import {
@@ -102,7 +103,7 @@ const FlagChips: React.FC<{ line: CardmarketOrderLine }> = ({ line }) => {
 const CardmarketImport: React.FC = () => {
   const categories = useCategoriesData();
   const items = useItemsData();
-  const { setItems } = useCollectionActions();
+  const { setItems, deleteMultipleItems } = useCollectionActions();
   const { notify } = useFeedback();
   const settings = useCatalogSettings();
 
@@ -248,7 +249,12 @@ const CardmarketImport: React.FC = () => {
       kind: 'success',
       undo: () => {
         setCreatedItems([]);
-        setItems(previous);
+        // Nur den Import zurücknehmen; was danach dazukam, bleibt. Angelegtes gilt
+        // als gelöscht, damit es ein Abgleich nicht zurückbringt.
+        const old = new Map(previous.map((i) => [i.id, i]));
+        deleteMultipleItems(applied.items.filter((i) => !old.has(i.id)).map((i) => i.id));
+        const changed = applied.items.filter((i) => old.has(i.id) && old.get(i.id) !== i).map((i) => i.id);
+        setItems((prev) => restoreChanged(prev, captureChanged(previous, changed)));
       },
     });
   };

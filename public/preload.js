@@ -75,5 +75,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Auto-Backup (#91)
   chooseBackupFolder: () => ipcRenderer.invoke('backup:choose-folder'),
   writeBackup: (payload) => ipcRenderer.invoke('backup:write', payload),
-  openBackupFolder: (folder) => ipcRenderer.invoke('backup:open-folder', folder)
+  openBackupFolder: (folder) => ipcRenderer.invoke('backup:open-folder', folder),
+
+  // Gemeinsamer Ordner für den Abgleich mit anderen Geräten
+  syncChooseFolder: () => ipcRenderer.invoke('sync:choose-folder'),
+  syncFolderInfo: () => ipcRenderer.invoke('sync:info'),
+  syncForgetFolder: () => ipcRenderer.invoke('sync:forget'),
+  syncListFiles: () => ipcRenderer.invoke('sync:list'),
+  syncReadFile: (name) => ipcRenderer.invoke('sync:read', name),
+  syncWriteFile: (name, json) => ipcRenderer.invoke('sync:write', name, json),
+  syncPushImages: (refs) => ipcRenderer.invoke('sync:push-images', refs),
+  syncPullImages: (refs) => ipcRenderer.invoke('sync:pull-images', refs)
 });

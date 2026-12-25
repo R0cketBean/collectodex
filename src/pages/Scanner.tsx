@@ -7,6 +7,7 @@ import ScanStrip from '../components/scanner/ScanStrip';
 import ScanStack from '../components/scanner/ScanStack';
 import SortStack, { ScanNotice, SortVerdictBanner } from '../components/scanner/SortStack';
 import { useMetaUsage } from '../hooks/useMetaUsage';
+import StackOffers from '../components/sync/StackOffers';
 import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
 import type { CardCondition } from '../utils/cardCondition';
 import { countCard, countNote, stackKey, stackTotals, type CountKind, type NewStackEntry, type StackEntry } from '../utils/scanStack';
@@ -924,6 +925,7 @@ const Scanner: React.FC = () => {
 
         {available && purpose === 'sort' && (
           <div className="mt-8">
+            <StackOffers only="sortStack" />
             <SortStack
               stack={sortStack}
               threshold={threshold}
@@ -945,6 +947,7 @@ const Scanner: React.FC = () => {
 
         {available && purpose === 'collect' && stackMode && (
           <div className="mt-8">
+            <StackOffers only="scanStack" />
             <ScanStack
               stack={stack}
               onQuantity={stackApi.setQuantity}
