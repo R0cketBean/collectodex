@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import Thumbnail from '../components/common/Thumbnail';
 import { formatEur, formatSignedEur } from '../utils/format';
@@ -35,8 +35,16 @@ export const Chips: React.FC<{
   value: string;
   options: { id: string; label: string; count?: number }[];
   onChange: (id: string) => void;
-}> = ({ label, value, options, onChange }) => (
-  <div role="group" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+}> = ({ label, value, options, onChange }) => {
+  const group = useRef<HTMLDivElement>(null);
+  // Gewählten Knopf ins Bild holen, z. B. nach dem Sprung von der Startseite zu „Doppelte“.
+  useEffect(() => {
+    const box = group.current;
+    const active = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (box && active) box.scrollLeft = active.offsetLeft - (box.clientWidth - active.offsetWidth) / 2;
+  }, [value]);
+  return (
+  <div ref={group} role="group" aria-label={label} className="relative -mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     {options.map((o) => (
       <button
         key={o.id}
@@ -54,7 +62,8 @@ export const Chips: React.FC<{
       </button>
     ))}
   </div>
-);
+  );
+};
 
 /** Eintrag der Sammlung in einer Zeile: Bild, Name, Set, Wert. */
 export const ItemRow: React.FC<{ row: CollectionRow; rank?: number; onOpen: (row: CollectionRow) => void }> = ({ row, rank, onOpen }) => {

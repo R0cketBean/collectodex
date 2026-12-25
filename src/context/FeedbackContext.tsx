@@ -134,7 +134,7 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       {children}
 
       {notice && Icon && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4">
+        <div className="cdx-toast pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4">
           <div
             key={notice.id}
             role={notice.kind === 'error' ? 'alert' : 'status'}

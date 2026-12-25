@@ -69,3 +69,7 @@ html.cdx-mobile .cdx-overlay::before {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+/* Meldungen über der unteren Leiste, sonst sperren sie den Seitenwechsel. */
+html.cdx-mobile .cdx-toast {
+  bottom: calc(env(safe-area-inset-bottom) + 4.25rem);
+}
