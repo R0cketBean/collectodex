@@ -7,6 +7,7 @@ import { PURPOSE_KEY } from '../utils/scanPurpose';
 import { formatEur, formatInteger } from '../utils/format';
 import { primaryButtonClass, secondaryButtonClass } from '../utils/formStyles';
 import { duplicateRows, sortRows, VIEW_DUPLICATES } from './collectionRows';
+import FirstSteps from './FirstSteps';
 import PageHeader, { CardMark, headerColor, headerMarkClass } from './PageHeader';
 import { ItemRow, panelClass, Profit, rowListClass, SectionTitle } from './ui';
 import { useCollectionRows } from './useCollectionRows';
@@ -89,40 +90,43 @@ const Home: React.FC = () => {
         ))}
       </div>
 
-      {rows.length === 0 ? (
-        <div className={`${panelClass} mt-6 p-5 text-center`}>
-          <h2 className="font-semibold text-gray-900 dark:text-gray-100">Noch ist hier nichts</h2>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Scanne deine erste Karte oder suche sie im Katalog. Danach siehst du hier Wert und wertvollste Karten.
-          </p>
-          <div className="mt-4 flex gap-3">
-            <Link to="/scanner" className={`${primaryButtonClass} flex-1`}>
-              Scannen
-            </Link>
-            <Link to="/katalog" className={`${secondaryButtonClass} flex-1`}>
-              Zum Katalog
-            </Link>
-          </div>
-        </div>
-      ) : (
-        top.length > 0 && (
-          <section>
-            <SectionTitle
-              action={
-                <Link to="/sammlung?sort=wert" className="px-2 py-2 text-sm font-medium text-pokemon-blue dark:text-blue-300">
-                  Alle ansehen
+      <FirstSteps
+        fallback={
+          rows.length === 0 && (
+            <div className={`${panelClass} mt-6 p-5 text-center`}>
+              <h2 className="font-semibold text-gray-900 dark:text-gray-100">Noch ist hier nichts</h2>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Scanne deine erste Karte oder suche sie im Katalog. Danach siehst du hier Wert und wertvollste Karten.
+              </p>
+              <div className="mt-4 flex gap-3">
+                <Link to="/scanner" className={`${primaryButtonClass} flex-1`}>
+                  Scannen
                 </Link>
-              }
-            >
-              Am wertvollsten
-            </SectionTitle>
-            <ul className={rowListClass}>
-              {top.map((row) => (
-                <ItemRow key={row.item.id} row={row} onOpen={(r) => edit(r.category, r.item)} />
-              ))}
-            </ul>
-          </section>
-        )
+                <Link to="/katalog" className={`${secondaryButtonClass} flex-1`}>
+                  Zum Katalog
+                </Link>
+              </div>
+            </div>
+          )
+        }
+      />
+      {top.length > 0 && (
+        <section>
+          <SectionTitle
+            action={
+              <Link to="/sammlung?sort=wert" className="px-2 py-2 text-sm font-medium text-pokemon-blue dark:text-blue-300">
+                Alle ansehen
+              </Link>
+            }
+          >
+            Am wertvollsten
+          </SectionTitle>
+          <ul className={rowListClass}>
+            {top.map((row) => (
+              <ItemRow key={row.item.id} row={row} onOpen={(r) => edit(r.category, r.item)} />
+            ))}
+          </ul>
+        </section>
       )}
       {editor}
     </div>
