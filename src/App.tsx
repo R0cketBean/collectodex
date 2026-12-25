@@ -10,7 +10,9 @@ import Collection from './mobile/Collection';
 import Home from './mobile/Home';
 import More from './mobile/More';
 import Stats from './mobile/Stats';
+import SyncPage from './mobile/SyncPage';
 import { isMobileApp } from './utils/platform';
+import { FolderSyncProvider } from './hooks/useFolderSync';
 import LoadingOverlayContainer from './components/common/LoadingOverlayContainer';
 import UpdateNotification from './components/common/UpdateNotification';
 
@@ -38,6 +40,7 @@ function App() {
     <CollectionProvider>
       <LoadingProvider>
         <FeedbackProvider>
+        <FolderSyncProvider>
         <Router>
           <Frame>
             <Routes>
@@ -54,6 +57,7 @@ function App() {
                   <Route path="/sammlung" element={<Collection />} />
                   <Route path="/statistik" element={<Stats />} />
                   <Route path="/mehr" element={<More />} />
+                  <Route path="/abgleich" element={<SyncPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </>
               ) : (
@@ -70,6 +74,7 @@ function App() {
             <UpdateNotification />
           </Frame>
         </Router>
+        </FolderSyncProvider>
         </FeedbackProvider>
       </LoadingProvider>
     </CollectionProvider>

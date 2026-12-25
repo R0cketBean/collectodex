@@ -12,7 +12,6 @@ import {
   CollectionSummary,
   DEFAULT_CATEGORIES,
 } from '../types/models';
-import { logger } from '../utils/logger';
 import {
   buildCategoryExcel,
   buildCategoryExcelTemplate,
@@ -33,7 +32,7 @@ interface UseImportExportDeps {
 
 export interface ImportExportApi {
   exportData: () => { categories: Category[]; items: CollectionItem[] };
-  importData: (data: { categories: Category[]; items: CollectionItem[] }) => void;
+  importData: (data: { categories: Category[]; items: CollectionItem[] }) => Promise<void>;
   resetToDefaults: () => void;
   exportCategoryAsExcel: (categoryId: string) => Promise<Blob | null>;
   createExcelTemplate: (categoryId: string) => Promise<Blob | null>;
@@ -72,182 +71,36 @@ export function useImportExport(deps: UseImportExportDeps): ImportExportApi {
     };
   };
 
-  const importData = (data: { categories: Category[]; items: CollectionItem[] }) => {
-    // Debug-Informationen
-    logger.debug('Importing data:', data);
-
-    // Batch-Verarbeitung für große Datenmengen
-    const processBatch = (process: () => void) => {
-      return new Promise<void>(resolve => {
-        // Verarbeitung in einem separaten Task ausführen
-        setTimeout(() => {
-          process();
-          resolve();
-        }, 0);
-      });
+  /**
+   * Übernimmt einen vollständigen Stand – in einem Schritt, damit nie jemand
+   * eine halb gefüllte Liste sieht und weiterverarbeitet (Abgleich).
+   */
+  const importData = async (data: { categories: Category[]; items: CollectionItem[] }): Promise<void> => {
+    const asDate = (value: unknown): Date => {
+      const date = value instanceof Date ? value : new Date(typeof value === 'string' ? value : NaN);
+      return Number.isNaN(date.getTime()) ? new Date() : date;
     };
-
-    const importProcess = async () => {
-      if (data.categories) {
-        // Normalisiere Kategorien, um sicherzustellen, dass alle Datum-Objekte korrekt sind
-        const normalizedCategories = data.categories.map(cat => {
-          const normalized = { ...cat };
-
-          // Normalisiere createdAt
-          if (cat.createdAt instanceof Date) {
-            normalized.createdAt = cat.createdAt;
-          } else if (typeof cat.createdAt === 'string') {
-            try {
-              normalized.createdAt = new Date(cat.createdAt);
-            } catch (e) {
-              console.warn(`Ungültiges createdAt-Datum für Kategorie ${cat.id}:`, cat.createdAt);
-              normalized.createdAt = new Date();
-            }
-          } else {
-            normalized.createdAt = new Date();
-          }
-
-          // Normalisiere updatedAt
-          if (cat.updatedAt instanceof Date) {
-            normalized.updatedAt = cat.updatedAt;
-          } else if (typeof cat.updatedAt === 'string') {
-            try {
-              normalized.updatedAt = new Date(cat.updatedAt);
-            } catch (e) {
-              console.warn(`Ungültiges updatedAt-Datum für Kategorie ${cat.id}:`, cat.updatedAt);
-              normalized.updatedAt = new Date();
-            }
-          } else {
-            normalized.updatedAt = new Date();
-          }
-
-          return normalized;
-        });
-
-        logger.debug('Normalized categories:', normalizedCategories);
-
-        // Kategorien setzen
-        await processBatch(() => setCategories(normalizedCategories));
-      }
-
-      if (!data.items || data.items.length === 0) {
-        // Restore einer leeren Sammlung: vorhandene Items wirklich leeren,
-        // sonst blieben beim Wiederherstellen alte Einträge zurück (#30).
-        await processBatch(() => setItems([]));
-        await StorageService.setData(StorageService.STORAGE_KEYS.ITEMS, []);
-      } else {
-        // Verarbeite Items in Batches, wenn es viele gibt
-        const BATCH_SIZE = 100; // Anzahl der Items pro Batch
-
-        // Alle Items normalisieren
-        const allNormalizedItems = data.items.map(item => {
-          // Erstelle eine vollständig normalisierte Version des Items
-          const normalized = { ...item };
-
-          // Normalisiere createdAt
-          if (item.createdAt instanceof Date) {
-            normalized.createdAt = item.createdAt;
-          } else if (typeof item.createdAt === 'string') {
-            try {
-              normalized.createdAt = new Date(item.createdAt);
-            } catch (e) {
-              console.warn(`Ungültiges createdAt-Datum für Item ${item.id}:`, item.createdAt);
-              normalized.createdAt = new Date();
-            }
-          } else {
-            normalized.createdAt = new Date();
-          }
-
-          // Normalisiere updatedAt
-          if (item.updatedAt instanceof Date) {
-            normalized.updatedAt = item.updatedAt;
-          } else if (typeof item.updatedAt === 'string') {
-            try {
-              normalized.updatedAt = new Date(item.updatedAt);
-            } catch (e) {
-              console.warn(`Ungültiges updatedAt-Datum für Item ${item.id}:`, item.updatedAt);
-              normalized.updatedAt = new Date();
-            }
-          } else {
-            normalized.updatedAt = new Date();
-          }
-
-          // Normalisiere auch Datumswerte innerhalb der values
-          if (normalized.values) {
-            Object.keys(normalized.values).forEach(key => {
-              const value = normalized.values[key];
-              // Prüfe ob der Wert ein Datum-String ist
-              if (value && typeof value === 'string') {
-                const valueStr = value as string;
-                if (valueStr.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)) {
-                  try {
-                    normalized.values[key] = new Date(valueStr);
-                  } catch (e) {
-                    console.warn(`Konnte Datum nicht konvertieren: ${valueStr}`, e);
-                  }
-                }
-              }
-            });
-          }
-
-          return normalized;
-        });
-
-        // Wenn es zu viele Items gibt, verarbeite sie in Batches
-        if (allNormalizedItems.length > BATCH_SIZE) {
-          logger.debug(`Importing ${allNormalizedItems.length} items in batches of ${BATCH_SIZE}`);
-
-          // Items in Batches verarbeiten
-          const batches = Math.ceil(allNormalizedItems.length / BATCH_SIZE);
-
-          for (let i = 0; i < batches; i++) {
-            const start = i * BATCH_SIZE;
-            const end = Math.min((i + 1) * BATCH_SIZE, allNormalizedItems.length);
-            const batchItems = allNormalizedItems.slice(start, end);
-
-            logger.debug(`Processing batch ${i + 1}/${batches} (items ${start + 1}-${end})`);
-
-            // Batch verarbeiten und warten
-            await processBatch(() => {
-              if (i === 0) {
-                // Erster Batch: Ersetze alle vorhandenen Items
-                setItems(batchItems);
-              } else {
-                // Weitere Batches: Füge Items zum vorhandenen Array hinzu
-                setItems(prevItems => [...prevItems, ...batchItems]);
-              }
-            });
-          }
-        } else {
-          // Wenn wenige Items, verarbeite alle auf einmal
-          logger.debug(`Importing ${allNormalizedItems.length} items at once`);
-          await processBatch(() => setItems(allNormalizedItems));
-        }
-
-        // Speichere normalisierte Items sofort im Storage
-        const itemsForStorage = allNormalizedItems.map(item => {
-          const itemCopy: any = { ...item };
-
-          // Konvertiere Date-Objekte zu Strings für Storage
-          if (itemCopy.createdAt instanceof Date) {
-            itemCopy.createdAt = itemCopy.createdAt.toISOString();
-          }
-
-          if (itemCopy.updatedAt instanceof Date) {
-            itemCopy.updatedAt = itemCopy.updatedAt.toISOString();
-          }
-
-          return itemCopy;
-        });
-
-        await StorageService.setData(StorageService.STORAGE_KEYS.ITEMS, itemsForStorage);
-      }
-    };
-
-    // Starte den Import-Prozess
-    importProcess().catch(error => {
-      console.error('Fehler beim Importieren der Daten:', error);
+    const withDates = <T extends { createdAt: Date; updatedAt: Date }>(entry: T): T => ({
+      ...entry,
+      createdAt: asDate(entry.createdAt),
+      updatedAt: asDate(entry.updatedAt),
     });
+    // Auch Datumswerte innerhalb der Felder kommen aus der Datei als Text.
+    const dateValues = (values: CollectionItem['values']): CollectionItem['values'] =>
+      Object.fromEntries(
+        Object.entries(values ?? {}).map(([key, value]) => {
+          const isDate = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value);
+          const date = isDate ? new Date(value) : null;
+          return [key, date && !Number.isNaN(date.getTime()) ? date : value];
+        })
+      );
+
+    const items = (data.items ?? []).map((item) => ({ ...withDates(item), values: dateValues(item.values) }));
+    if (data.categories) setCategories(data.categories.map(withDates));
+    setItems(items);
+    // Sofort sichern; auch eine leere Sammlung, die der entprellte Speicherweg
+    // aus Vorsicht nicht schreibt (#30).
+    await StorageService.setData(StorageService.STORAGE_KEYS.ITEMS, items);
   };
 
   const resetToDefaults = () => {

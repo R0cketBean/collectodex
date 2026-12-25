@@ -19,7 +19,7 @@ const TABS = [
   { name: 'Sammlung', href: '/sammlung', icon: ArchiveBoxIcon, also: ['/category', '/wunschliste'] },
   { name: 'Scanner', href: '/scanner', icon: CameraIcon, also: [] },
   { name: 'Katalog', href: '/katalog', icon: RectangleStackIcon, also: [] },
-  { name: 'Mehr', href: '/mehr', icon: EllipsisHorizontalCircleIcon, also: ['/settings'] },
+  { name: 'Mehr', href: '/mehr', icon: EllipsisHorizontalCircleIcon, also: ['/settings', '/abgleich'] },
 ];
 
 const isActive = (path: string, tab: (typeof TABS)[number]) =>

@@ -7,6 +7,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const os = require('os');
 const imageStore = require('./imageStore');
+const syncFolder = require('./syncFolder');
 const security = require('./security');
 const { createErrorLog } = require('./errorLog');
 const cardOcr = require('./cardOcr');
@@ -90,12 +91,14 @@ const store = new Store({ name: 'collectodex-data' });
 const ITEMS_KEY = 'pokemon_collection_items';
 const imagesDir = () => path.join(app.getPath('userData'), 'images');
 // Einträge, deren Bilder das Aufräumen behält: die aktuellen und die vom Stand
-// vor dem letzten Import (#172), damit er sich vollständig zurückholen lässt.
+// vor dem letzten Import (#172) und Abgleich, damit sie sich vollständig
+// zurückholen lassen.
 // Ohne aktuelle Einträge bleibt die Liste leer – dann räumt niemand auf (#143).
 const itemsWithImages = () => {
   const items = store.get(ITEMS_KEY);
-  const before = store.get('collectodex_before_merge')?.items;
-  return Array.isArray(items) && items.length > 0 && Array.isArray(before) ? [...items, ...before] : items;
+  if (!Array.isArray(items) || items.length === 0) return items;
+  const before = ['collectodex_before_merge', 'collectodex_before_sync'].map((key) => store.get(key)?.items);
+  return [items, ...before.filter(Array.isArray)].flat();
 };
 // Kopie der Datendatei von vor der Bildauslagerung (#120); so groß wie die alte Datei.
 const legacyBackupFile = () => path.join(path.dirname(store.path), 'collectodex-data.vor-bildauslagerung.json');
@@ -663,6 +666,41 @@ handle('backup:open-folder', async (event, folder) => {
   await shell.openPath(folder);
   return true;
 });
+
+// --- Gemeinsamer Ordner für den Abgleich ------------------------------------
+// Der Pfad bleibt hier: Das Fenster kann nur den Ordner benutzen, den der
+// Nutzer im Dialog gewählt hat, und keinen eigenen nennen.
+const SYNC_FOLDER_KEY = 'collectodex_sync_folder_path';
+const syncRootPath = () => {
+  const root = store.get(SYNC_FOLDER_KEY);
+  if (typeof root !== 'string' || !root) throw new Error('Kein gemeinsamer Ordner gewählt.');
+  return root;
+};
+const syncFolderInfo = () => {
+  const root = store.get(SYNC_FOLDER_KEY);
+  if (typeof root !== 'string' || !root) return null;
+  return { name: root, device: os.hostname().replace(/\.local$/, ''), available: fs.existsSync(root) };
+};
+
+handle('sync:choose-folder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Gemeinsamen Ordner wählen',
+    message: 'Wähle auf allen Geräten denselben Ordner, z. B. in iCloud Drive.',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (result.canceled || !result.filePaths?.length) return null;
+  const root = syncFolder.syncRoot(result.filePaths[0]);
+  await syncFolder.prepare(root);
+  store.set(SYNC_FOLDER_KEY, root);
+  return syncFolderInfo();
+});
+handle('sync:info', async () => syncFolderInfo());
+handle('sync:forget', async () => store.delete(SYNC_FOLDER_KEY));
+handle('sync:list', async () => syncFolder.listFiles(syncRootPath()));
+handle('sync:read', async (event, name) => syncFolder.readFile(syncRootPath(), name));
+handle('sync:write', async (event, name, json) => syncFolder.writeFile(syncRootPath(), name, json));
+handle('sync:push-images', async (event, refs) => syncFolder.pushImages(syncRootPath(), imagesDir(), refs));
+handle('sync:pull-images', async (event, refs) => syncFolder.pullImages(syncRootPath(), imagesDir(), refs));
 
 // Speichere beim Beenden der App automatisch den aktuellen Zustand
 app.on('before-quit', () => {

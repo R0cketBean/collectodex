@@ -21,7 +21,11 @@ export const STORAGE_KEYS = {
   /** Abgleich zwischen Geräten: Löschungen und Zeitpunkte. */
   SYNC: 'collectodex_sync',
   /** Stand vor dem letzten Zusammenführen, zum Zurückholen. */
-  BEFORE_MERGE: 'collectodex_before_merge'
+  BEFORE_MERGE: 'collectodex_before_merge',
+  /** Abgleich über den gemeinsamen Ordner: Einstellungen dieses Geräts. */
+  FOLDER_SYNC: 'collectodex_folder_sync',
+  /** Stand vor der letzten Übernahme aus dem gemeinsamen Ordner. */
+  BEFORE_SYNC: 'collectodex_before_sync'
 };
 
 // Globale Update-Warteschlange - Verhindert konkurrierende Updates der gleichen Resource

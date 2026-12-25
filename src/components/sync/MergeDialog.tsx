@@ -40,7 +40,7 @@ const Section: React.FC<{ title: string; report: ListReport }> = ({ title, repor
       <Names label="hier schon gelöscht – kommt nicht zurück" names={report.staysDeleted} />
       <Names
         label="auf beiden Seiten geändert, die spätere Fassung gilt"
-        names={report.conflicts.map((c) => `${c.name} – ${c.winner === 'remote' ? 'Fassung aus der Datei' : 'Fassung von hier'}`)}
+        names={report.conflicts.map((c) => `${c.name} – ${c.winner === 'remote' ? 'Fassung des anderen Geräts' : 'Fassung von hier'}`)}
         tone="text-amber-700 dark:text-amber-300"
       />
     </section>
@@ -56,11 +56,25 @@ export interface MergeDialogProps {
   plan: MergePlan;
   busy: boolean;
   onMerge: (choices: StackChoices) => void;
-  onReplace: () => void;
+  /** Fehlt beim gemeinsamen Ordner: Dort wird nur zusammengeführt. */
+  onReplace?: () => void;
   onClose: () => void;
+  /** Eigene Einleitung statt der für eine Datei. */
+  title?: string;
+  intro?: React.ReactNode;
+  confirmLabel?: string;
 }
 
-const MergeDialog: React.FC<MergeDialogProps> = ({ plan, busy, onMerge, onReplace, onClose }) => {
+const MergeDialog: React.FC<MergeDialogProps> = ({
+  plan,
+  busy,
+  onMerge,
+  onReplace,
+  onClose,
+  title = 'Mit deiner Sammlung zusammenführen?',
+  intro,
+  confirmLabel = 'Zusammenführen',
+}) => {
   const { result, stacks, incoming } = plan;
   const { items, categories, wishes, owned } = result.report;
   const [choices, setChoices] = useState<StackChoices>(() => Object.fromEntries(stacks.map((s) => [s.id, s.suggested])));
@@ -106,11 +120,15 @@ const MergeDialog: React.FC<MergeDialogProps> = ({ plan, busy, onMerge, onReplac
         <div className="space-y-4 overflow-y-auto p-6 text-sm text-gray-700 dark:text-gray-200">
           <div>
             <h2 id="merge-title" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-              Mit deiner Sammlung zusammenführen?
+              {title}
             </h2>
             <p className="mt-1 text-gray-600 dark:text-gray-300">
-              {incoming.exportedAt && `Stand der Datei: ${new Date(incoming.exportedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}. `}
-              Je Eintrag gilt die spätere Änderung. Was in der Datei nur fehlt, bleibt erhalten.
+              {intro ?? (
+                <>
+                  {incoming.exportedAt && `Stand der Datei: ${new Date(incoming.exportedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}. `}
+                  Je Eintrag gilt die spätere Änderung. Was in der Datei nur fehlt, bleibt erhalten.
+                </>
+              )}
             </p>
           </div>
 
@@ -154,19 +172,21 @@ const MergeDialog: React.FC<MergeDialogProps> = ({ plan, busy, onMerge, onReplac
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-200 p-4 dark:border-gray-700">
-          <button
-            type="button"
-            onClick={onReplace}
-            disabled={busy}
-            className="mr-auto text-sm text-red-700 underline disabled:opacity-50 dark:text-red-300"
-          >
-            Stattdessen alles ersetzen …
-          </button>
+          {onReplace && (
+            <button
+              type="button"
+              onClick={onReplace}
+              disabled={busy}
+              className="mr-auto text-sm text-red-700 underline disabled:opacity-50 dark:text-red-300"
+            >
+              Stattdessen alles ersetzen …
+            </button>
+          )}
           <button type="button" onClick={onClose} disabled={busy} className={secondaryButtonClass}>
             Abbrechen
           </button>
           <button ref={mainRef} type="button" onClick={() => onMerge(choices)} disabled={busy} className={primaryButtonClass}>
-            Zusammenführen
+            {confirmLabel}
           </button>
         </div>
       </div>

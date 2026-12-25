@@ -24,9 +24,10 @@ import type { StackEntry } from '../utils/scanStack';
 import type { SyncState } from '../utils/syncState';
 import type { Wish } from '../utils/wishlist';
 import { loadBackupExtras, restoreBackupExtras } from './backupExtras';
+import { pauseFolderSync } from './folderSyncStore';
 import { loadSyncState, updateSyncState } from './syncStore';
 import { replaceCatalogOwned } from './useCatalogOwned';
-import { COLLECT_STACK_KEY, saveStack, SORT_STACK_KEY } from './useScanStack';
+import { COLLECT_STACK_KEY, loadStack, saveStack, SORT_STACK_KEY } from './useScanStack';
 import { replaceWishlist } from './useWishlist';
 
 export interface IncomingBackup {
@@ -73,19 +74,33 @@ const STACK_KEYS = { scanStack: COLLECT_STACK_KEY, sortStack: SORT_STACK_KEY } a
 const STACK_NAMES = { scanStack: 'Sammel-Stapel', sortStack: 'Sichten-Stapel' } as const;
 const STACK_IDS = ['sortStack', 'scanStack'] as const;
 
-export const useCollectionSync = () => {
+/** Übernimmt einen Stapel eines anderen Geräts; `false`, wenn er nicht in den Speicher passt. */
+export const takeStack = async (id: StackPlan['id'], stack: StackEntry[], choice: StackChoice): Promise<boolean> => {
+  const local = loadStack(STACK_KEYS[id]);
+  const saved = choice === 'keep' || saveStack(STACK_KEYS[id], choice === 'append' ? appendStack(local, stack) : stack);
+  if (saved) await updateSyncState((sync) => withStackTaken(sync, stack));
+  return saved;
+};
+
+/**
+ * `slot` trennt den gemerkten Stand vor einem Import von dem vor einer Übernahme
+ * aus dem gemeinsamen Ordner: Der Abgleich läuft von selbst und soll den Weg
+ * zurück vor einen Import nicht verbauen.
+ */
+export const useCollectionSync = (slot: 'BEFORE_MERGE' | 'BEFORE_SYNC' = 'BEFORE_MERGE') => {
+  const key = StorageService.STORAGE_KEYS[slot];
   const { exportData, importData } = useCollectionActions();
   const [undoAt, setUndoAt] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    void StorageService.getData<Snapshot>(StorageService.STORAGE_KEYS.BEFORE_MERGE).then((s) => {
+    void StorageService.getData<Snapshot>(key).then((s) => {
       if (active) setUndoAt(s?.savedAt ?? null);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [key]);
 
   const currentState = useCallback(async () => {
     const { catalogOwned = {}, wishlist = [], scanStack = [], sortStack = [] } = await loadBackupExtras();
@@ -95,9 +110,20 @@ export const useCollectionSync = () => {
   /** Muss gelingen, bevor etwas geändert wird: Ein Fehler bricht den Import ab. */
   const saveSnapshot = useCallback(async () => {
     const snapshot: Snapshot = { savedAt: new Date().toISOString(), ...(await currentState()) };
-    await StorageService.setData(StorageService.STORAGE_KEYS.BEFORE_MERGE, snapshot);
+    await StorageService.setData(key, snapshot);
     setUndoAt(snapshot.savedAt);
-  }, [currentState]);
+  }, [currentState, key]);
+
+  /** Übernimmt Sammlung, Wunschliste und Katalog in einem Schritt. */
+  const applyMerged = useCallback(
+    (result: Pick<MergeResult, 'categories' | 'items' | 'wishlist' | 'catalogOwned'>) => {
+      const saved = importData({ categories: result.categories, items: result.items });
+      replaceWishlist(result.wishlist);
+      replaceCatalogOwned(result.catalogOwned);
+      return saved;
+    },
+    [importData]
+  );
 
   const plan = useCallback(
     async (incoming: IncomingBackup): Promise<MergePlan> => {
@@ -121,9 +147,7 @@ export const useCollectionSync = () => {
       // Ändert sich nichts, bleibt der gemerkte Stand vom vorigen Import erhalten.
       if (result.changed || takesStack) await saveSnapshot();
       if (result.changed) {
-        importData({ categories: result.categories, items });
-        replaceWishlist(result.wishlist);
-        replaceCatalogOwned(result.catalogOwned);
+        await applyMerged({ ...result, items });
       }
       let stacksSaved = true;
       const takenStacks: StackEntry[][] = [];
@@ -141,7 +165,7 @@ export const useCollectionSync = () => {
       );
       return { missingImages: missing, stacksSaved };
     },
-    [exportData, importData, saveSnapshot]
+    [applyMerged, exportData, saveSnapshot]
   );
 
   /** Ersetzt die Sammlung. Was die Sicherung nicht kennt (ältere Version, leerer Stapel), bleibt. */
@@ -156,7 +180,7 @@ export const useCollectionSync = () => {
         catalogOwned: data.catalogOwned ?? {},
         sync: data.sync,
       });
-      importData({ categories: next.categories, items: next.items });
+      await importData({ categories: next.categories, items: next.items });
       const stacksSaved = restoreBackupExtras({ ...data, ...(data.wishlist ? { wishlist: next.wishlist } : {}) });
       const taken = [data.sortStack, data.scanStack].filter((s): s is StackEntry[] => Boolean(s?.length));
       await updateSyncState(() => taken.reduce(withStackTaken, withSeen(next.sync, data.sync, exportedAt)));
@@ -167,17 +191,17 @@ export const useCollectionSync = () => {
 
   /** Holt den Stand vor dem letzten Import zurück; `false`, wenn es keinen gibt. */
   const undo = useCallback(async (): Promise<boolean> => {
-    const before = await StorageService.getData<Snapshot>(StorageService.STORAGE_KEYS.BEFORE_MERGE);
+    const before = await StorageService.getData<Snapshot>(key);
     if (!before) return false;
-    importData({ categories: before.categories, items: before.items });
-    replaceWishlist(before.wishlist);
-    replaceCatalogOwned(before.catalogOwned);
+    // Sonst käme das Zurückgenommene mit dem nächsten Abgleich gleich wieder.
+    await pauseFolderSync();
+    await applyMerged(before);
     for (const id of STACK_IDS) saveStack(STACK_KEYS[id], before[id]);
     await updateSyncState(() => before.sync);
-    await StorageService.setData(StorageService.STORAGE_KEYS.BEFORE_MERGE, null);
+    await StorageService.setData(key, null);
     setUndoAt(null);
     return true;
-  }, [importData]);
+  }, [applyMerged, key]);
 
-  return { plan, merge, replace, undo, undoAt };
+  return { plan, merge, replace, undo, undoAt, currentState, saveSnapshot, applyMerged };
 };

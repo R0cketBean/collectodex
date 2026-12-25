@@ -14,6 +14,7 @@ import { wrapBackup, validateBackup } from '../utils/backup';
 import { countStack } from '../utils/mergeCollection';
 import { loadBackupExtras } from '../hooks/backupExtras';
 import { useCollectionSync, type ApplyResult, type MergePlan, type StackChoices } from '../hooks/useCollectionSync';
+import { loadFolderSync } from '../hooks/folderSyncStore';
 import MergeDialog from '../components/sync/MergeDialog';
 import { inlineItemImages } from '../utils/imageStorage';
 import CardmarketImport from '../components/cardmarket/CardmarketImport';
@@ -308,7 +309,8 @@ const ImportExport: React.FC = () => {
     if (!confirmed) return;
     try {
       await sync.undo();
-      flashSuccess('Der Stand vor dem Import ist wiederhergestellt.');
+      const { paused } = await loadFolderSync();
+      flashSuccess(`Der Stand vor dem Import ist wiederhergestellt.${paused ? ' Der Abgleich mit anderen Geräten ist angehalten.' : ''}`);
     } catch (error) {
       console.error('Fehler beim Zurücknehmen des Imports:', error);
       setImportError('Der Import ließ sich nicht zurücknehmen.');

@@ -15,7 +15,7 @@ final class LocalStore {
   static let imageScheme = "cdx-image"
   private static let refPrefix = "cdx-image://local/"
 
-  private let dataDir: URL
+  let dataDir: URL
   private let imageDir: URL
 
   init() {
@@ -66,13 +66,24 @@ final class LocalStore {
     "image/avif": "avif", "image/bmp": "bmp", "image/heic": "heic", "image/heif": "heic",
   ]
 
+  /// Dateiname zu einem Verweis; nil, wenn der Verweis ungültig ist.
+  static func imageName(_ ref: String) -> String? {
+    guard ref.hasPrefix(refPrefix) else { return nil }
+    let name = String(ref.dropFirst(refPrefix.count).prefix { $0 != "?" && $0 != "#" })
+    return name.range(of: "^[A-Za-z0-9_-]+\\.[a-z0-9]{2,5}$", options: .regularExpression) == nil ? nil : name
+  }
+
   /// Datei zu einem Verweis; nil, wenn der Verweis ungültig ist oder die Datei fehlt.
   func imageFile(_ ref: String) -> URL? {
-    guard ref.hasPrefix(Self.refPrefix) else { return nil }
-    let name = String(ref.dropFirst(Self.refPrefix.count).prefix { $0 != "?" && $0 != "#" })
-    guard name.range(of: "^[A-Za-z0-9_-]+\\.[a-z0-9]{2,5}$", options: .regularExpression) != nil else { return nil }
+    guard let name = Self.imageName(ref) else { return nil }
     let url = imageDir.appendingPathComponent(name)
     return FileManager.default.fileExists(atPath: url.path) ? url : nil
+  }
+
+  /// Übernimmt ein Bild von einem anderen Gerät unter seinem Namen.
+  func adoptImage(_ name: String, data: Data) throws {
+    try FileManager.default.createDirectory(at: imageDir, withIntermediateDirectories: true)
+    try data.write(to: imageDir.appendingPathComponent(name), options: .atomic)
   }
 
   func saveImage(_ dataUrl: String) throws -> String? {

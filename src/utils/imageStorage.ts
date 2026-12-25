@@ -155,11 +155,14 @@ export const externalizeItemImages = async (items: CollectionItem[]): Promise<Co
  * Für das Zusammenführen: legt die Bilder übernommener Einträge ab. Bilder, die
  * am bisherigen Eintrag schon liegen, werden weiterverwendet statt doppelt
  * gespeichert. `missing` zählt Verweise, zu denen es hier keine Datei gibt.
+ * Sind die Dateien schon geprüft (gemeinsamer Ordner), entfällt das mit
+ * `refsChecked`.
  */
 export const adoptImages = async (
   items: CollectionItem[],
   taken: Set<string>,
-  before: CollectionItem[]
+  before: CollectionItem[],
+  { refsChecked = false } = {}
 ): Promise<{ items: CollectionItem[]; missing: number }> => {
   const read = window.electronAPI?.readImage;
   const known = new Map(before.map((item) => [item.id, item.images ?? {}]));
@@ -176,7 +179,7 @@ export const adoptImages = async (
       const current = known.get(item.id)?.[slot];
       if (isDataUrl(value)) {
         images[slot] = current && isImageRef(current) && (await load(current)) === value ? current : await storeImage(value);
-      } else if (isImageRef(value) && value !== current && (await load(value)) === null) {
+      } else if (!refsChecked && isImageRef(value) && value !== current && (await load(value)) === null) {
         missing += 1;
         images[slot] = value;
       } else {

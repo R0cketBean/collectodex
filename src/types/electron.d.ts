@@ -71,6 +71,15 @@ export interface OcrResult {
   preview?: string | null;
 }
 
+/** Gewählter gemeinsamer Ordner für den Abgleich. */
+export interface SyncFolderInfo {
+  name: string;
+  /** Name dieses Geräts, wie ihn die anderen angezeigt bekommen. */
+  device: string;
+  /** `false`, wenn der Ordner gerade nicht erreichbar ist. */
+  available: boolean;
+}
+
 export interface ElectronAPI {
   // Persistenter Speicher (electron-store); nur die Schlüssel aus STORAGE_KEYS,
   // alles andere lehnt der Hauptprozess mit einem Fehler ab.
@@ -124,6 +133,25 @@ export interface ElectronAPI {
     keep: number;
   }) => Promise<{ ok: boolean; path?: string; error?: string }>;
   openBackupFolder: (folder: string) => Promise<boolean>;
+
+  // Gemeinsamer Ordner für den Abgleich mit anderen Geräten; fehlt in älteren
+  // App-Versionen. Außer Auswahl und Info schlagen alle fehl, wenn der Ordner
+  // nicht erreichbar ist.
+  syncChooseFolder?: () => Promise<SyncFolderInfo | null>;
+  syncFolderInfo?: () => Promise<SyncFolderInfo | null>;
+  syncForgetFolder?: () => Promise<void>;
+  /** Dateien aller Geräte mit Änderungszeit (ms). */
+  syncListFiles?: () => Promise<{ name: string; modified: number }[]>;
+  /** `null`, wenn die Datei fehlt oder noch aus der Cloud geladen wird. */
+  syncReadFile?: (name: string) => Promise<string | null>;
+  syncWriteFile?: (name: string, json: string) => Promise<void>;
+  /** Legt eigene Bilder in den Ordner, die dort fehlen. */
+  syncPushImages?: (refs: string[]) => Promise<{ copied: number; failed: number }>;
+  /** Holt Bilder, die hier fehlen; `missing` sind die, die es weiterhin nicht gibt. */
+  syncPullImages?: (refs: string[]) => Promise<{ copied: number; missing: string[] }>;
+
+  /** Nur iPhone: eine Sicherung über das Teilen-Menü verschicken (AirDrop, Dateien …). */
+  shareBackup?: (name: string, json: string) => Promise<boolean>;
 }
 
 declare global {

@@ -1,6 +1,6 @@
 import { registerPlugin } from '@capacitor/core';
 import { STORAGE_KEYS } from '../services/StorageService';
-import type { ElectronAPI, OcrResult } from '../types/electron';
+import type { ElectronAPI, OcrResult, SyncFolderInfo } from '../types/electron';
 import type { CatalogLang } from '../types/models';
 
 // iPhone-Umsetzung der Schnittstelle, über die die Oberfläche sonst mit
@@ -16,6 +16,15 @@ export interface NativeBridge {
   openURL(options: { url: string }): Promise<{ opened: boolean }>;
   warmUpScanner(): Promise<void>;
   recognizeCard(options: { dataUrl: string; lang?: CatalogLang }): Promise<OcrResult>;
+  syncChooseFolder(): Promise<{ info: SyncFolderInfo | null }>;
+  syncFolderInfo(): Promise<{ info: SyncFolderInfo | null }>;
+  syncForgetFolder(): Promise<void>;
+  syncListFiles(): Promise<{ files: { name: string; modified: number }[] }>;
+  syncReadFile(options: { name: string }): Promise<{ json: string | null }>;
+  syncWriteFile(options: { name: string; json: string }): Promise<void>;
+  syncPushImages(options: { refs: string[] }): Promise<{ copied: number; failed: number }>;
+  syncPullImages(options: { refs: string[] }): Promise<{ copied: number; missing: string[] }>;
+  shareBackup(options: { name: string; json: string }): Promise<{ sent: boolean }>;
 }
 
 const KEYS = new Set<string>(Object.values(STORAGE_KEYS));
@@ -63,6 +72,16 @@ export const createNativeApi = (bridge: NativeBridge): ElectronAPI => ({
   chooseBackupFolder: async () => null,
   writeBackup: async () => ({ ok: false, error: 'Auf dem iPhone nicht verfügbar.' }),
   openBackupFolder: async () => false,
+
+  syncChooseFolder: async () => (await bridge.syncChooseFolder()).info,
+  syncFolderInfo: async () => (await bridge.syncFolderInfo()).info,
+  syncForgetFolder: () => bridge.syncForgetFolder(),
+  syncListFiles: async () => (await bridge.syncListFiles()).files,
+  syncReadFile: async (name) => (await bridge.syncReadFile({ name })).json,
+  syncWriteFile: (name, json) => bridge.syncWriteFile({ name, json }),
+  syncPushImages: (refs) => bridge.syncPushImages({ refs }),
+  syncPullImages: (refs) => bridge.syncPullImages({ refs }),
+  shareBackup: async (name, json) => (await bridge.shareBackup({ name, json })).sent,
 });
 
 export const connectNative = () => {
