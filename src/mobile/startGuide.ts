@@ -71,7 +71,7 @@ export const firstSteps = (facts: FirstStepsFacts, state: Pick<FirstStepsState, 
   const catalog: FirstStep = {
     id: 'catalog',
     title: 'Karten im Katalog abhaken',
-    text: 'Set öffnen und antippen, was du schon hast.',
+    text: 'Set öffnen und den Kreis oben links auf der Karte antippen.',
     href: '/katalog',
     done: facts.ownedCount > 0,
   };
