@@ -4,7 +4,7 @@ import {
   ArchiveBoxIcon,
   CameraIcon,
   EllipsisHorizontalCircleIcon,
-  HeartIcon,
+  HomeIcon,
   MagnifyingGlassIcon,
   RectangleStackIcon,
 } from '@heroicons/react/24/outline';
@@ -14,10 +14,10 @@ import GlobalSearch from '../components/common/GlobalSearch';
 // Die Seiten selbst sind dieselben wie in der Desktop-App.
 
 const TABS = [
-  { name: 'Sammlung', href: '/', icon: ArchiveBoxIcon, also: ['/category'] },
-  { name: 'Katalog', href: '/katalog', icon: RectangleStackIcon, also: [] },
+  { name: 'Start', href: '/', icon: HomeIcon, also: ['/statistik'] },
+  { name: 'Sammlung', href: '/sammlung', icon: ArchiveBoxIcon, also: ['/category', '/wunschliste'] },
   { name: 'Scanner', href: '/scanner', icon: CameraIcon, also: [] },
-  { name: 'Wunschliste', href: '/wunschliste', icon: HeartIcon, also: [] },
+  { name: 'Katalog', href: '/katalog', icon: RectangleStackIcon, also: [] },
   { name: 'Mehr', href: '/mehr', icon: EllipsisHorizontalCircleIcon, also: ['/settings'] },
 ];
 

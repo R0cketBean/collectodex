@@ -21,6 +21,7 @@ import type { CatalogLang, CatalogVariant } from '../types/models';
 import { isConfident, parseScan, type RankedCandidate, type ScanInfo } from '../utils/cardScan';
 import { buildCardmarketFilter } from '../utils/catalogSettings';
 import { isMobileApp } from '../utils/platform';
+import { PURPOSE_KEY } from '../utils/scanPurpose';
 import { openExternal } from '../utils/openExternal';
 import { shrinkDataUrl } from '../utils/imageStorage';
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonSmallClass } from '../utils/formStyles';
@@ -50,7 +51,6 @@ const readMode = (): Mode => {
 
 const LANG_KEY = 'collectodex_scanner_lang';
 type Purpose = 'collect' | 'sort';
-const PURPOSE_KEY = 'collectodex_scanner_purpose';
 const readPurpose = (): Purpose => {
   try {
     return localStorage.getItem(PURPOSE_KEY) === 'sort' ? 'sort' : 'collect';

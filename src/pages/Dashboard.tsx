@@ -16,6 +16,7 @@ import GettingStarted from '../components/dashboard/GettingStarted';
 import EmptyState from '../components/common/EmptyState';
 import { primaryButtonClass } from '../utils/formStyles';
 import { firstEntryHref } from '../utils/onboarding';
+import { historyPoints, historySince } from '../utils/valueHistory';
 
 // recharts (~1 MB) wird verzögert geladen, damit es nicht im Start-Bundle
 // liegt (#19). Bis die Charts geladen sind, zeigt Suspense einen Platzhalter.
@@ -89,24 +90,7 @@ const Dashboard: React.FC = () => {
     halfyear: 180,
     year: 365,
   };
-  const valueData = (() => {
-    const sorted = [...valueHistory].sort((a, b) => a.date.localeCompare(b.date));
-    const days = RANGE_DAYS[timeRange];
-    let filtered = sorted;
-    if (days) {
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - days);
-      const cutoffKey = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
-      filtered = sorted.filter(s => s.date >= cutoffKey);
-    }
-    return filtered.map(s => ({
-      name: new Date(`${s.date}T00:00:00`).toLocaleDateString('de-DE', {
-        day: '2-digit',
-        month: '2-digit',
-      }),
-      wert: s.totalValue,
-    }));
-  })();
+  const valueData = historyPoints(historySince(valueHistory, RANGE_DAYS[timeRange]));
 
   // Solange erst <2 Tages-Snapshots existieren, lässt sich noch keine Kurve
   // zeichnen — wir zeigen dann einen Aufbau-Hinweis.

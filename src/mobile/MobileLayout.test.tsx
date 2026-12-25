@@ -22,11 +22,13 @@ const activeAt = (path: string) => {
 
 describe('Untere Leiste', () => {
   it('markiert je Seite genau einen Punkt', () => {
-    expect(activeAt('/')).toEqual(['Sammlung']);
+    expect(activeAt('/')).toEqual(['Start']);
+    expect(activeAt('/statistik')).toEqual(['Start']);
+    expect(activeAt('/sammlung')).toEqual(['Sammlung']);
     expect(activeAt('/category/singles')).toEqual(['Sammlung']);
     expect(activeAt('/katalog/de/sv01')).toEqual(['Katalog']);
     expect(activeAt('/scanner')).toEqual(['Scanner']);
-    expect(activeAt('/wunschliste')).toEqual(['Wunschliste']);
+    expect(activeAt('/wunschliste')).toEqual(['Sammlung']);
     expect(activeAt('/settings')).toEqual(['Mehr']);
   });
 });

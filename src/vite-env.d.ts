@@ -5,3 +5,5 @@ declare module 'pdfjs-dist/build/pdf.worker.mjs';
 
 /** Version aus package.json, beim Bauen eingesetzt (vite.config.ts). */
 declare const __APP_VERSION__: string;
+/** Zeitpunkt des Builds (ISO), unterscheidet Teststände mit gleicher Version. */
+declare const __BUILD_TIME__: string;

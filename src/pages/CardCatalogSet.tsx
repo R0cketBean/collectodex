@@ -30,6 +30,7 @@ import {
   type CardDetail,
   type SetDetail,
 } from '../services/tcgdex';
+import { isMobileApp } from '../utils/platform';
 import { inputClass, selectClass } from '../utils/formStyles';
 import { wishedVariants } from '../utils/wishlist';
 
@@ -214,11 +215,67 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
   const selectedDetail = selected ? details[selected.id] : undefined;
 
   return (
-    <div className="py-6">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
+    <div className={mobile ? '' : 'py-6'}>
+      <div className={mobile ? 'px-2' : 'max-w-7xl mx-auto px-4 sm:px-6 md:px-8'}>
         <BackLink />
 
-        {/* Kopf mit Setwert */}
+        {/* Kopf mit Setwert; am iPhone mit dem Bestand in einem Feld, damit die Karten bald kommen. */}
+        {mobile ? (
+          <div className="mt-2 rounded-2xl bg-white p-4 shadow-sm dark:bg-gray-800">
+            <div className="flex items-center gap-3">
+              {set && (
+                <FallbackImage sources={setLogoSources(set, set.serie?.id, lang)} alt="" className="h-10 max-w-[5.5rem] object-contain" />
+              )}
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">{set?.name ?? 'Set wird geladen…'}</h1>
+                {set && (
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                    {set.originalName && <span lang="ja">{set.originalName} · </span>}
+                    {set.serie?.name}
+                    {set.releaseDate && ` · ${set.releaseDate.slice(0, 4)}`}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="mt-3 flex items-baseline justify-between gap-3 text-sm tabular-nums text-gray-900 dark:text-gray-100">
+              <span className="font-semibold">
+                {ownership.ownedCards} von {ownership.total || cardTotal} Karten
+              </span>
+              <span className="text-gray-500 dark:text-gray-400">
+                {ownership.complete
+                  ? 'Master Set vollständig'
+                  : ownership.reverseTotal > 0 && `Reverse ${ownership.reverseOwned} von ${ownership.reverseTotal}`}
+              </span>
+            </div>
+            <div
+              className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+              role="progressbar"
+              aria-label="Fortschritt im Set"
+              aria-valuemin={0}
+              aria-valuemax={ownership.total}
+              aria-valuenow={ownership.ownedCards}
+            >
+              <div
+                className="h-full rounded-full bg-green-500 transition-all"
+                style={{ width: `${ownership.total ? (ownership.ownedCards / ownership.total) * 100 : 0}%` }}
+              />
+            </div>
+            <dl className="mt-3 flex justify-between gap-3 text-sm">
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Deine Karten</dt>
+                <dd className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+                  {formatEur(ownership.entryValue + ownership.catalogValue)}
+                </dd>
+              </div>
+              <div className="text-right">
+                <dt className="text-gray-500 dark:text-gray-400">
+                  {loadedCount < cardTotal ? `Setwert (${loadedCount} von ${cardTotal} geladen)` : 'Setwert (Trend)'}
+                </dt>
+                <dd className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatEur(setValue.total)}</dd>
+              </div>
+            </dl>
+          </div>
+        ) : (
         <div className="mt-4 bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6 flex flex-col md:flex-row md:items-center gap-4">
           {set && (
             <FallbackImage
@@ -253,6 +310,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
             </div>
           </div>
         </div>
+        )}
 
         {cardTotal > 0 && loadedCount < cardTotal && (
           <div className="mt-2 h-1 w-full rounded bg-gray-200 dark:bg-gray-700 overflow-hidden" aria-hidden="true">
@@ -264,7 +322,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
         )}
 
         {/* Eigener Bestand in diesem Set */}
-        {set && (
+        {set && !mobile && (
           <div className="mt-4 bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
               <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -325,8 +383,8 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
         )}
 
         {/* Suche & Sortierung */}
-        <div className="mt-6 flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className={mobile ? 'mt-3 grid grid-cols-2 gap-2' : 'mt-6 flex flex-col sm:flex-row gap-3'}>
+          <div className={`relative ${mobile ? 'col-span-2' : 'flex-1'}`}>
             <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
             <input
               type="search"
@@ -361,7 +419,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
         </div>
 
         {/* Kartenraster */}
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div className={`mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 ${mobile ? 'gap-2' : 'gap-4'}`}>
           {!set &&
             Array.from({ length: 12 }).map((_, i) => (
               <div key={i} className="aspect-[5/7] rounded-lg bg-gray-200 dark:bg-gray-800 animate-pulse" />
@@ -394,7 +452,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
                         ? 'Vorhanden – Klick entfernt die Markierung'
                         : 'Als vorhanden markieren'
                   }
-                  className={`absolute top-1 left-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 shadow focus:outline-none focus:ring-2 focus:ring-pokemon-blue ${
+                  className={`absolute top-1 left-1 z-10 flex ${mobile ? 'h-9 w-9' : 'h-7 w-7'} items-center justify-center rounded-full border-2 shadow focus:outline-none focus:ring-2 focus:ring-pokemon-blue ${
                     has
                       ? 'border-green-500 bg-green-500 text-white'
                       : 'border-white/80 bg-black/40 text-transparent hover:text-white'
@@ -409,7 +467,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
                   aria-pressed={wished.length > 0}
                   aria-label={wished.length > 0 ? `${card.name} von der Wunschliste nehmen` : `${card.name} auf die Wunschliste`}
                   title={wished.length > 0 ? 'Auf der Wunschliste – Klick entfernt sie' : 'Auf die Wunschliste'}
-                  className={`absolute top-1 left-10 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 shadow focus:outline-none focus:ring-2 focus:ring-pokemon-blue ${
+                  className={`absolute top-1 ${mobile ? 'left-12 h-9 w-9' : 'left-10 h-7 w-7'} z-10 flex items-center justify-center rounded-full border-2 shadow focus:outline-none focus:ring-2 focus:ring-pokemon-blue ${
                     wished.length > 0
                       ? 'border-pink-500 bg-pink-500 text-white'
                       : 'border-white/80 bg-black/40 text-white/80 hover:text-white'
@@ -475,6 +533,9 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
     </div>
   );
 };
+
+// iPhone: weniger Rand, größere Tippflächen.
+const mobile = isMobileApp();
 
 const BackLink: React.FC = () => (
   <Link

@@ -28,9 +28,11 @@ interface ItemModalProps {
     }
   ) => string;
   onCancel: () => void;
+  /** Weitere Aktionen unter „Speichern“ und „Abbrechen“ (iPhone). */
+  footer?: React.ReactNode;
 }
 
-const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel }) => {
+const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel, footer }) => {
   // Re-Render-Isolation (#18): Items-Slice + (stabile) Actions gezielt.
   const { addImageToItem, removeImageFromItem, addLinkToItem, removeLinkFromItem } = useCollectionActions();
   const items = useItemsData();
@@ -685,6 +687,7 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel 
               >
                 Abbrechen
               </button>
+              {footer}
             </div>
           </form>
         </div>

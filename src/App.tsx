@@ -5,7 +5,11 @@ import { LoadingProvider } from './context/LoadingContext';
 import { FeedbackProvider } from './context/FeedbackContext';
 import Layout from './components/layout/Layout';
 import MobileLayout from './mobile/MobileLayout';
+import CategoryRedirect from './mobile/CategoryRedirect';
+import Collection from './mobile/Collection';
+import Home from './mobile/Home';
 import More from './mobile/More';
+import Stats from './mobile/Stats';
 import { isMobileApp } from './utils/platform';
 import LoadingOverlayContainer from './components/common/LoadingOverlayContainer';
 import UpdateNotification from './components/common/UpdateNotification';
@@ -25,7 +29,7 @@ import Scanner from './pages/Scanner';
 import Wishlist from './pages/Wishlist';
 
 // Auf dem iPhone gibt es nur die Seiten für unterwegs; CSV, Bestellungen,
-// Statistik und Kategorien bleiben am Mac/PC.
+// ausführliche Statistik und Kategorien bleiben am Mac/PC.
 const mobile = isMobileApp();
 const Frame = mobile ? MobileLayout : Layout;
 
@@ -37,8 +41,8 @@ function App() {
         <Router>
           <Frame>
             <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/category/:categoryId" element={<CategoryItemsList />} />
+              <Route path="/" element={mobile ? <Home /> : <Dashboard />} />
+              <Route path="/category/:categoryId" element={mobile ? <CategoryRedirect /> : <CategoryItemsList />} />
               <Route path="/katalog" element={<CardCatalog />} />
               <Route path="/katalog/:setId" element={<CardCatalogSet />} />
               <Route path="/katalog/:lang/:setId" element={<CardCatalogSet />} />
@@ -47,6 +51,8 @@ function App() {
               <Route path="/settings" element={<Settings />} />
               {mobile ? (
                 <>
+                  <Route path="/sammlung" element={<Collection />} />
+                  <Route path="/statistik" element={<Stats />} />
                   <Route path="/mehr" element={<More />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </>
