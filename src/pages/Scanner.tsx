@@ -375,6 +375,7 @@ const Scanner: React.FC = () => {
       setPhase('done');
       return isConfident(found.candidates);
     } catch {
+      setResults([]);
       setError('Der Kartenkatalog ist gerade nicht erreichbar.');
       setPhase('error');
     }
@@ -423,7 +424,6 @@ const Scanner: React.FC = () => {
         setPreview(result.preview ?? (dataUrl.startsWith('data:image/heic') ? null : dataUrl));
         scanImage.current = pictured ? (result.preview ?? null) : null;
         scanPhoto.current = result.preview ?? null;
-        if (fromCamera) setResults([]);
         if (!readable) {
           setInfo(parsed);
           setDraft(parsed);
@@ -464,6 +464,12 @@ const Scanner: React.FC = () => {
   };
 
   const busy = phase === 'reading' || phase === 'searching';
+  // Ist einmal ein Ergebnis da, bleibt der Bereich beim nächsten Lesen stehen (nur
+  // blasser). Sonst wird die Seite kurz und springt beim Scrollen hin und her.
+  const settled = phase === 'done' || phase === 'error';
+  const hadResult = useRef(false);
+  if (settled) hadResult.current = true;
+  const showResult = settled || (busy && hadResult.current);
   const confident = isConfident(results);
   const closeSelected = useCallback(() => setSelected(null), []);
 
@@ -589,7 +595,7 @@ const Scanner: React.FC = () => {
           <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr]">
             {mode === 'camera' ? (
               <div>
-                <LiveCamera paused={busy} onCapture={scanCapture} />
+                <LiveCamera paused={busy || selected !== null} onCapture={scanCapture} />
                 <div className="mt-3 min-h-[1.25rem] text-sm" aria-live="polite">
                   {busy ? (
                     <span className="inline-flex items-center text-gray-700 dark:text-gray-200">
@@ -728,8 +734,11 @@ const Scanner: React.FC = () => {
                 </div>
               )}
 
-              {(phase === 'done' || phase === 'error') && (
-                <div className={unreadable ? 'opacity-50' : undefined}>
+              {showResult && (
+                <div
+                  aria-busy={busy}
+                  className={`transition-opacity ${unreadable ? 'opacity-50' : busy ? 'pointer-events-none opacity-60' : ''}`}
+                >
                   {describeInfo(info).length > 0 && (
                     <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
                       <span className="text-gray-500 dark:text-gray-400">Gelesen:</span>

@@ -5,6 +5,7 @@ import { coerceZoom, formatZoom, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, zoomCrop } from 
 import { createRotationTracker, rotateSquare } from '../../utils/frameRotation';
 import { isMobileApp } from '../../utils/platform';
 import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyles';
+import { useAutoHold } from './useAutoHold';
 
 // Kartenscanner, Live-Kamera (#169): zeigt das Kamerabild – am liebsten vom
 // iPhone über die Integrierte Kamera (Continuity Camera) – und löst
@@ -12,7 +13,7 @@ import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyl
 // beim Foto im Hauptprozess (Apple Vision); das Bild verlässt den Mac nicht.
 
 interface LiveCameraProps {
-  /** Während eine Aufnahme ausgewertet wird, nicht erneut auslösen. */
+  /** Während eine Aufnahme ausgewertet wird oder eine Karte offen ist, nicht erneut auslösen. */
   paused: boolean;
   onCapture: (dataUrl: string, shot: CameraShot) => void;
 }
@@ -84,6 +85,8 @@ const cameraError = (e: unknown) => {
 };
 
 const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const onHold = useAutoHold(box);
   const video = useRef<HTMLVideoElement>(null);
   const sampleCanvas = useRef<HTMLCanvasElement | null>(null);
   const autoCapture = useRef(createAutoCapture({ width: SAMPLE, handheld: isMobileApp() }));
@@ -262,14 +265,14 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
           setRotation((next * 90) as Rotation);
         }
       }
-      if (watchStill && autoCapture.current.feed(rotateSquare(raw, SAMPLE, turns))) capture(true);
+      if (watchStill && !onHold() && autoCapture.current.feed(rotateSquare(raw, SAMPLE, turns))) capture(true);
     }, SAMPLE_MS);
     return () => window.clearInterval(timer);
-  }, [ready, auto, paused, stabilize, capture, setRotation, zoom]);
+  }, [ready, auto, paused, stabilize, capture, setRotation, zoom, onHold]);
 
   return (
     <div>
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-gray-900">
+      <div ref={box} className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-gray-900">
         {/* Bei 90°/270° tauschen Breite und Höhe (Rahmen 3:4), damit das gedrehte Bild ihn füllt. */}
         <video
           ref={video}
