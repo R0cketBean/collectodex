@@ -17,3 +17,11 @@ npx cap open ios
 ```
 
 `ios:sync` nach jeder Änderung an der Oberfläche ausführen. In Xcode unter „Signing & Capabilities“ das eigene Team wählen, iPhone anschließen, starten. Ab iOS 17.
+
+## Für TestFlight
+
+```bash
+npm run ios:archive
+```
+
+Baut ein Archiv nach `ios/App/output/`. Die Version kommt aus `package.json`, die Build-Nummer aus Datum und Uhrzeit (UTC), so ist sie bei jedem Hochladen höher. Mit `npm run ios:archive -- --upload` geht das Archiv danach an App Store Connect. Dafür muss die App dort angelegt und das Apple-Konto in Xcode angemeldet sein.
