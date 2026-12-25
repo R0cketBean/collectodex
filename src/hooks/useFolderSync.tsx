@@ -101,7 +101,6 @@ export const FolderSyncProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const engine = useRef<FolderSync | null>(null);
   const running = useRef<Promise<void> | null>(null);
   const again = useRef(false);
-  const asked = useRef<string | null>(null);
   const ready = isInitialized && settings.connected && !settings.paused;
   const readyRef = useRef(ready);
   readyRef.current = ready;
@@ -162,13 +161,8 @@ export const FolderSyncProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           setOutcome(result);
           setError(null);
           setPhase('idle');
-          if (result.ask) {
-            if (asked.current !== result.ask.key) {
-              asked.current = result.ask.key;
-              notify('Der Abgleich wartet auf deine Bestätigung.', { kind: 'info' });
-            }
-            return;
-          }
+          // Den Hinweis darauf zeigt FolderSyncNotice, solange die Frage offen ist.
+          if (result.ask) return;
           await updateFolderSync({ ...result.settings, lastSync: new Date().toISOString() });
           if (result.report) notify(`Abgeglichen: ${summarize(result.report)}`, { kind: 'success' });
         } catch (e) {
@@ -257,15 +251,19 @@ export const FolderSyncProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const approve = useCallback(() => run(outcome?.ask?.key), [outcome, run]);
   const take = useCallback(
     async (offer: StackOffer, choice: StackChoice) => {
-      if (!(await takeStack(offer.id, offer.stack, choice))) {
+      const undoTake = await takeStack(offer.id, offer.stack, choice);
+      if (!undoTake) {
         notify('Der Stapel ließ sich nicht speichern.', { kind: 'error' });
         return;
       }
       setOutcome((o) => o && { ...o, stackOffers: o.stackOffers.filter((s) => s !== offer) });
-      if (choice !== 'keep') notify('Der Stapel liegt jetzt im Kartenscanner.', { kind: 'success' });
+      notify(choice === 'keep' ? 'Stapel ausgeblendet' : choice === 'append' ? 'Stapel angehängt' : 'Stapel übernommen', {
+        kind: 'success',
+        undo: () => void undoTake().then(() => run()),
+      });
       runQuietly();
     },
-    [notify, runQuietly]
+    [notify, run, runQuietly]
   );
   const undo = useCallback(async () => {
     await running.current;

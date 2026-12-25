@@ -13,6 +13,7 @@ import {
   appendStack,
   mergeCollections,
   reviveForReplace,
+  stackSignature,
   suggestStack,
   withSeen,
   withStackTaken,
@@ -27,7 +28,7 @@ import { loadBackupExtras, restoreBackupExtras } from './backupExtras';
 import { pauseFolderSync } from './folderSyncStore';
 import { loadSyncState, updateSyncState } from './syncStore';
 import { replaceCatalogOwned } from './useCatalogOwned';
-import { COLLECT_STACK_KEY, loadStack, saveStack, SORT_STACK_KEY } from './useScanStack';
+import { COLLECT_STACK_KEY, loadStack, replaceStack, SORT_STACK_KEY } from './useScanStack';
 import { replaceWishlist } from './useWishlist';
 
 export interface IncomingBackup {
@@ -74,12 +75,19 @@ const STACK_KEYS = { scanStack: COLLECT_STACK_KEY, sortStack: SORT_STACK_KEY } a
 const STACK_NAMES = { scanStack: 'Sammel-Stapel', sortStack: 'Sichten-Stapel' } as const;
 const STACK_IDS = ['sortStack', 'scanStack'] as const;
 
-/** Übernimmt einen Stapel eines anderen Geräts; `false`, wenn er nicht in den Speicher passt. */
-export const takeStack = async (id: StackPlan['id'], stack: StackEntry[], choice: StackChoice): Promise<boolean> => {
+/**
+ * Übernimmt einen Stapel eines anderen Geräts; `null`, wenn er nicht in den
+ * Speicher passt. Liefert sonst eine Funktion, die alles zurücknimmt.
+ */
+export const takeStack = async (id: StackPlan['id'], stack: StackEntry[], choice: StackChoice): Promise<(() => Promise<void>) | null> => {
   const local = loadStack(STACK_KEYS[id]);
-  const saved = choice === 'keep' || saveStack(STACK_KEYS[id], choice === 'append' ? appendStack(local, stack) : stack);
-  if (saved) await updateSyncState((sync) => withStackTaken(sync, stack));
-  return saved;
+  if (choice !== 'keep' && !replaceStack(STACK_KEYS[id], choice === 'append' ? appendStack(local, stack) : stack)) return null;
+  await updateSyncState((sync) => withStackTaken(sync, stack));
+  return async () => {
+    if (choice !== 'keep') replaceStack(STACK_KEYS[id], local);
+    const signature = stackSignature(stack);
+    await updateSyncState((sync) => ({ ...sync, stacks: sync.stacks.filter((s) => s !== signature) }));
+  };
 };
 
 /**
@@ -154,7 +162,7 @@ export const useCollectionSync = (slot: 'BEFORE_MERGE' | 'BEFORE_SYNC' = 'BEFORE
       for (const { id, local, remote, suggested } of stacks) {
         const choice = choices[id] ?? suggested;
         if (choice === 'keep') continue;
-        if (saveStack(STACK_KEYS[id], choice === 'append' ? appendStack(local, remote) : remote)) takenStacks.push(remote);
+        if (replaceStack(STACK_KEYS[id], choice === 'append' ? appendStack(local, remote) : remote)) takenStacks.push(remote);
         else stacksSaved = false;
       }
       await updateSyncState((sync) =>
@@ -196,7 +204,7 @@ export const useCollectionSync = (slot: 'BEFORE_MERGE' | 'BEFORE_SYNC' = 'BEFORE
     // Sonst käme das Zurückgenommene mit dem nächsten Abgleich gleich wieder.
     await pauseFolderSync();
     await applyMerged(before);
-    for (const id of STACK_IDS) saveStack(STACK_KEYS[id], before[id]);
+    for (const id of STACK_IDS) replaceStack(STACK_KEYS[id], before[id]);
     await updateSyncState(() => before.sync);
     await StorageService.setData(key, null);
     setUndoAt(null);

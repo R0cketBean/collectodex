@@ -48,6 +48,18 @@ export const saveStack = (storageKey: string, stack: StackEntry[]): boolean => {
   }
 };
 
+const REPLACED = 'collectodex:stack-replaced';
+
+/**
+ * Tauscht einen Stapel von außen aus (Abgleich, Import, Rückgängig). Ein offener
+ * Scanner übernimmt ihn, sonst schriebe er gleich wieder seinen alten Stand darüber.
+ */
+export const replaceStack = (storageKey: string, stack: StackEntry[]): boolean => {
+  if (!saveStack(storageKey, stack)) return false;
+  window.dispatchEvent(new CustomEvent(REPLACED, { detail: { storageKey, stack } }));
+  return true;
+};
+
 export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
   const [stack, setStack] = useState<StackEntry[]>(() => loadStack(storageKey));
 
@@ -55,6 +67,15 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
     // Ohne Speicher lebt der Stapel nur bis zum Schließen.
     saveStack(storageKey, stack);
   }, [stack, storageKey]);
+
+  useEffect(() => {
+    const onReplaced = (event: Event) => {
+      const { detail } = event as CustomEvent<{ storageKey: string; stack: StackEntry[] }>;
+      if (detail.storageKey === storageKey) setStack(detail.stack);
+    };
+    window.addEventListener(REPLACED, onReplaced);
+    return () => window.removeEventListener(REPLACED, onReplaced);
+  }, [storageKey]);
 
   // Preise und Reverse-Fassung laden und bei allen Zeilen der Karte eintragen.
   // `refresh`: alte Preise behalten, wenn der Katalog gerade nicht erreichbar ist.

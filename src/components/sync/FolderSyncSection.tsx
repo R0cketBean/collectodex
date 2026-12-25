@@ -4,16 +4,15 @@ import { useFeedback } from '../../context/FeedbackContext';
 import { useFolderSync } from '../../hooks/useFolderSync';
 import { isMobileApp } from '../../utils/platform';
 import { primaryButtonClass, secondaryButtonClass } from '../../utils/formStyles';
-import { countStack } from '../../utils/mergeCollection';
 import type { FolderSyncOutcome } from '../../utils/folderSync';
 import MergeDialog from './MergeDialog';
+import StackOffers from './StackOffers';
 
 // Einrichten und Stand des Abgleichs über den gemeinsamen Ordner. Dieselbe
 // Ansicht in den Einstellungen am Mac/PC und auf der Abgleich-Seite am iPhone.
 
 const when = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 const linkButton = 'min-h-[2.75rem] text-sm underline disabled:opacity-50 sm:min-h-0';
-const STACK_NAMES = { sortStack: 'Sichten-Stapel', scanStack: 'Sammel-Stapel' } as const;
 
 /** Was gerade nicht vollständig ist – nie stillschweigend übergehen. */
 const hints = ({ waiting, broken, newer, missingImages, failedImages }: FolderSyncOutcome): string[] =>
@@ -135,21 +134,7 @@ const FolderSyncSection: React.FC = () => {
         <p key={hint} className="text-sm text-amber-700 dark:text-amber-300">{hint}</p>
       ))}
 
-      {outcome?.stackOffers.map((offer) => (
-        <div key={`${offer.device.id}-${offer.id}`} className="rounded-lg bg-gray-50 p-4 text-sm text-gray-800 dark:bg-gray-700 dark:text-gray-100">
-          <p>
-            {STACK_NAMES[offer.id]} von {offer.device.name}: {countStack(offer.stack)} Karten
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <button type="button" className={secondaryButtonClass} onClick={() => void sync.takeStack(offer, offer.choice)}>
-              {offer.choice === 'append' ? 'An den Stapel hier anhängen' : 'Hier weiterbearbeiten'}
-            </button>
-            <button type="button" className={linkButton} onClick={() => void sync.takeStack(offer, 'keep')}>
-              Ausblenden
-            </button>
-          </div>
-        </div>
-      ))}
+      <StackOffers />
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {settings.paused ? (
