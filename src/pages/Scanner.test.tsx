@@ -5,6 +5,8 @@ import type { CameraShot } from '../components/scanner/LiveCamera';
 import Scanner from './Scanner';
 
 const camera = vi.hoisted(() => ({ onCapture: (() => undefined) as (url: string, shot: unknown) => void }));
+const platform = vi.hoisted(() => ({ mobile: false }));
+vi.mock('../utils/platform', async (original) => ({ ...(await original<object>()), isMobileApp: () => platform.mobile }));
 vi.mock('../components/scanner/LiveCamera', () => ({
   default: (props: { onCapture: typeof camera.onCapture }) => {
     camera.onCapture = props.onCapture;
@@ -29,6 +31,7 @@ const shot: CameraShot = { auto: true, turned: vi.fn(), unreadable: vi.fn() };
 describe('Ergebnis unter der Kamera', () => {
   let recognize: ReturnType<typeof vi.fn>;
   beforeEach(() => {
+    platform.mobile = false;
     localStorage.setItem('collectodex_scanner_mode', 'camera');
     recognize = vi.fn().mockResolvedValue(read);
     window.electronAPI = { isScannerAvailable: async () => true, recognizeCard: recognize, storeGet: async () => undefined, storeSet: async () => true } as never;
@@ -56,5 +59,21 @@ describe('Ergebnis unter der Kamera', () => {
     await act(async () => finish(read));
     await waitFor(() => expect(screen.queryByText('Karte wird gelesen …')).toBeNull());
     expect(screen.getByText('Angaben korrigieren')).toBe(form);
+  });
+
+  it('steht am iPhone gleich nach der Kamera, vor allen weiteren Angaben', async () => {
+    platform.mobile = true;
+    render(
+      <MemoryRouter>
+        <Scanner />
+      </MemoryRouter>
+    );
+    await screen.findByText('Halte eine Karte in den Rahmen');
+    await act(async () => camera.onCapture('data:image/jpeg;base64,AA', shot));
+    const strip = await screen.findByRole('button', { name: 'Felori öffnen' });
+    const read = screen.getByText('Gelesen:');
+    expect(strip.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Selten Gebrauchtes liegt hinter dem Zahnrad.
+    expect(screen.queryByText('Stapel-Modus')).toBeNull();
   });
 });

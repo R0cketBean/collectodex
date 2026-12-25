@@ -16,6 +16,8 @@ interface LiveCameraProps {
   /** Während eine Aufnahme ausgewertet wird oder eine Karte offen ist, nicht erneut auslösen. */
   paused: boolean;
   onCapture: (dataUrl: string, shot: CameraShot) => void;
+  /** iPhone: Regler (Zoom, Kamera, Automatik) nur auf Wunsch zeigen, damit das Ergebnis Platz hat. */
+  showControls?: boolean;
 }
 
 /** Woher die Aufnahme stammt, und Rückmeldungen nach dem Lesen. */
@@ -84,7 +86,7 @@ const cameraError = (e: unknown) => {
   return 'Die Kamera konnte nicht gestartet werden.';
 };
 
-const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
+const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture, showControls = true }) => {
   const box = useRef<HTMLDivElement>(null);
   const onHold = useAutoHold(box);
   const video = useRef<HTMLVideoElement>(null);
@@ -270,56 +272,9 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
     return () => window.clearInterval(timer);
   }, [ready, auto, paused, stabilize, capture, setRotation, zoom, onHold]);
 
-  return (
-    <div>
-      <div ref={box} className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-gray-900">
-        {/* Bei 90°/270° tauschen Breite und Höhe (Rahmen 3:4), damit das gedrehte Bild ihn füllt. */}
-        <video
-          ref={video}
-          muted
-          playsInline
-          aria-label="Kamerabild"
-          className="absolute left-1/2 top-1/2 object-cover"
-          style={{
-            width: rotation % 180 === 0 ? '100%' : '133.334%',
-            height: rotation % 180 === 0 ? '100%' : '75%',
-            // Tailwind begrenzt Videos sonst auf 100 % Breite.
-            maxWidth: 'none',
-            transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${zoom})`,
-          }}
-        />
-        {ready && (
-          <button
-            type="button"
-            onClick={() => turnBy(1)}
-            title="Bild drehen"
-            aria-label={`Bild drehen (jetzt ${rotation}°)`}
-            className="absolute right-2 top-2 rounded-full bg-black/50 p-2 text-white hover:bg-black/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
-        {/* Rahmen als Hilfe zum Ausrichten. */}
-        {ready && (
-          <div
-            className={`pointer-events-none absolute left-1/2 top-1/2 aspect-[63/88] h-[82%] -translate-x-1/2 -translate-y-1/2 rounded-lg border-2 ${
-              paused ? 'border-pokemon-blue' : 'border-white/70'
-            }`}
-            aria-hidden="true"
-          />
-        )}
-        {!ready && !error && (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-300">
-            Kamera wird gestartet …
-          </div>
-        )}
-        {error && (
-          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-gray-100">
-            {error}
-          </div>
-        )}
-      </div>
-
+  const mobile = isMobileApp();
+  const adjust = (
+    <>
       <label className="mt-3 flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
         Zoom
         <input
@@ -355,11 +310,10 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
           </select>
         </label>
       )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button type="button" onClick={() => capture(false)} disabled={!ready || paused} className={`flex-1 ${primaryButtonClass}`}>
-          <CameraIcon className="h-4 w-4" aria-hidden="true" /> Jetzt scannen
-        </button>
+    </>
+  );
+  const toggles = (
+    <>
         <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="rounded" />
           Automatisch
@@ -384,16 +338,97 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture }) => {
           />
           Drehung ausgleichen
         </label>
+    </>
+  );
+
+  return (
+    <div>
+      {mobile && showControls && (
+        <div className="mb-3">
+          {adjust}
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{toggles}</div>
+        </div>
+      )}
+      {/* iPhone: nur so hoch, dass das Ergebnis darunter ohne Scrollen zu sehen ist. */}
+      <div
+        ref={box}
+        className={`relative aspect-[3/4] overflow-hidden rounded-xl bg-gray-900 ${mobile ? 'mx-auto w-[min(100%,39dvh)]' : 'w-full'}`}
+      >
+        {/* Bei 90°/270° tauschen Breite und Höhe (Rahmen 3:4), damit das gedrehte Bild ihn füllt. */}
+        <video
+          ref={video}
+          muted
+          playsInline
+          aria-label="Kamerabild"
+          className="absolute left-1/2 top-1/2 object-cover"
+          style={{
+            width: rotation % 180 === 0 ? '100%' : '133.334%',
+            height: rotation % 180 === 0 ? '100%' : '75%',
+            // Tailwind begrenzt Videos sonst auf 100 % Breite.
+            maxWidth: 'none',
+            transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${zoom})`,
+          }}
+        />
+        {ready && (
+          <button
+            type="button"
+            onClick={() => turnBy(1)}
+            title="Bild drehen"
+            aria-label={`Bild drehen (jetzt ${rotation}°)`}
+            className="absolute right-2 top-2 rounded-full bg-black/50 p-2 text-white hover:bg-black/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        {mobile && ready && (
+          <button
+            type="button"
+            onClick={() => capture(false)}
+            disabled={paused}
+            aria-label="Jetzt scannen"
+            className="absolute bottom-2 right-2 z-10 rounded-full bg-pokemon-blue p-3 text-white shadow-lg disabled:opacity-50"
+          >
+            <CameraIcon className="h-6 w-6" aria-hidden="true" />
+          </button>
+        )}
+        {/* Rahmen als Hilfe zum Ausrichten. */}
+        {ready && (
+          <div
+            className={`pointer-events-none absolute left-1/2 top-1/2 aspect-[63/88] h-[82%] -translate-x-1/2 -translate-y-1/2 rounded-lg border-2 ${
+              paused ? 'border-pokemon-blue' : 'border-white/70'
+            }`}
+            aria-hidden="true"
+          />
+        )}
+        {!ready && !error && (
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-300">
+            Kamera wird gestartet …
+          </div>
+        )}
+        {error && (
+          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-gray-100">
+            {error}
+          </div>
+        )}
       </div>
-      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        {auto && isMobileApp()
-          ? 'Halte das iPhone so, dass die Karte den Rahmen füllt. Es löst von selbst aus, leichtes Wackeln macht nichts.'
-          : auto
-          ? 'Lege die Karte in den Rahmen und halte still – der Scanner löst von selbst aus. Für die nächste Karte einfach tauschen.'
-          : `Lege die Karte in den Rahmen und ${isMobileApp() ? 'tippe' : 'klicke'} auf „Jetzt scannen“.`}{' '}
-        {!isMobileApp() &&
-          'iPhone als Kamera: iPhone in die Nähe des Macs legen (gleiche Apple-ID, WLAN und Bluetooth an), dann erscheint es in der Kameraliste.'}
-      </p>
+
+      {!mobile && (
+        <>
+          {adjust}
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button type="button" onClick={() => capture(false)} disabled={!ready || paused} className={`flex-1 ${primaryButtonClass}`}>
+              <CameraIcon className="h-4 w-4" aria-hidden="true" /> Jetzt scannen
+            </button>
+            {toggles}
+          </div>
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            {auto
+              ? 'Lege die Karte in den Rahmen und halte still – der Scanner löst von selbst aus. Für die nächste Karte einfach tauschen.'
+              : 'Lege die Karte in den Rahmen und klicke auf „Jetzt scannen“.'}{' '}
+            iPhone als Kamera: iPhone in die Nähe des Macs legen (gleiche Apple-ID, WLAN und Bluetooth an), dann erscheint es in der Kameraliste.
+          </p>
+        </>
+      )}
     </div>
   );
 };

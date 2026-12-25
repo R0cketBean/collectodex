@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowPathIcon, CameraIcon, PhotoIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
+import { AdjustmentsHorizontalIcon, ArrowPathIcon, CameraIcon, ChevronDownIcon, PhotoIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import CatalogCardDialog from '../components/catalog/CatalogCardDialog';
 import LiveCamera, { type CameraShot } from '../components/scanner/LiveCamera';
 import ScanResults from '../components/scanner/ScanResults';
+import ScanStrip from '../components/scanner/ScanStrip';
 import ScanStack from '../components/scanner/ScanStack';
 import SortStack, { ScanNotice, SortVerdictBanner } from '../components/scanner/SortStack';
 import { useMetaUsage } from '../hooks/useMetaUsage';
@@ -471,6 +472,9 @@ const Scanner: React.FC = () => {
   if (settled) hadResult.current = true;
   const showResult = settled || (busy && hadResult.current);
   const confident = isConfident(results);
+  const mobile = isMobileApp();
+  const [showOptions, setShowOptions] = useState(false);
+  const details = useRef<HTMLDivElement>(null);
   const closeSelected = useCallback(() => setSelected(null), []);
 
   const changeLang = (next: CatalogLang) => {
@@ -482,50 +486,7 @@ const Scanner: React.FC = () => {
     }
   };
 
-  return (
-    <div className="py-6">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Kartenscanner</h1>
-        {/* Auf dem iPhone zählt der Platz für das Kamerabild. */}
-        {!isMobileApp() && (
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Scanne eine Karte mit der Kamera – am besten mit dem iPhone – oder lege ein Foto ab. Gelesen werden
-            Kartennummer, Set und Name; die Bilder bleiben auf deinem Mac.
-          </p>
-        )}
-
-        {available === false && (
-          <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
-            Der Kartenscanner nutzt die Texterkennung von macOS und steht deshalb nur in der Mac-App zur Verfügung.
-          </div>
-        )}
-
-        {available && (
-          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div role="tablist" aria-label="Zweck des Scans" className="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
-            {(
-              [
-                ['collect', 'Sammeln', 'Karten für die Sammlung erfassen'],
-                ['sort', 'Sichten', 'Doppelte oder Bulk nach Wert sortieren – ändert die Sammlung nicht'],
-              ] as const
-            ).map(([value, label, title]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                title={title}
-                aria-selected={purpose === value}
-                onClick={() => setPurpose(value)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  purpose === value
-                    ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-gray-100'
-                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+  const kindSwitch = (
           <div role="tablist" aria-label="Art der Aufnahme" className="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
             {(
               [
@@ -550,8 +511,135 @@ const Scanner: React.FC = () => {
               </button>
             ))}
           </div>
+  );
+  const openCandidate = (c: RankedCandidate) =>
+    setSelected({
+      ...c,
+      lang,
+      variant: variantNow(),
+      // Das Foto zeigt die gescannte Karte, also nur beim besten Treffer.
+      photo: c === results[0] ? (scanPhoto.current ?? undefined) : undefined,
+    });
+  const statusBlock = (purpose === 'sort' || unreadable || countedNote) && (
+                <div className={mobile ? '' : 'mb-4 -mt-3'}>
+                  {busy ? (
+                    <ScanNotice tone="neutral" title="Wird gelesen …" text="Karte noch liegen lassen" />
+                  ) : unreadable ? (
+                    <ScanNotice
+                      title="Nicht lesbar"
+                      text={
+                        results.length > 0
+                          ? 'Gerade halten und kurz warten. Unten steht noch die vorige Karte.'
+                          : 'Gerade in den Rahmen legen und kurz warten.'
+                      }
+                    />
+                  ) : purpose === 'sort' && lastSorted ? (
+                    <SortVerdictBanner entry={lastSorted} threshold={threshold} basis={catalogSettings.sortPriceBasis} note={countedNote} metaUse={metaUsage.metaOf(lastSorted)} onCondition={(key, c) => changeCondition(key, c, true)} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
+                  ) : purpose === 'collect' && count && countedNote ? (
+                    <ScanNotice tone="neutral" title={count.name} text={countedNote} />
+                  ) : (
+                    phase === 'done' && (
+                      <ScanNotice
+                        title={results.length > 0 ? 'Bitte prüfen' : 'Nicht gefunden'}
+                        text={
+                          results.length > 0
+                            ? bestCount > 0
+                              ? `Noch nicht gezählt, liegt aber schon ${bestCount}× im Stapel. Weiteres Exemplar? Unten auf „${bestCount}× im Stapel“ klicken.`
+                              : 'Noch nicht gezählt. Wähle unten die richtige Karte.'
+                            : 'Korrigiere unten die Angaben oder scanne noch einmal.'
+                        }
+                      />
+                    )
+                  )}
+                </div>
+              );
+  // iPhone: Ergebnis direkt unter Kamera oder Foto; beim Sichten die große Anzeige.
+  const mobileResult = mobile && (
+    <div className={`mt-3 ${purpose === 'sort' ? 'min-h-[11rem]' : ''}`} aria-live="polite">
+      {purpose === 'sort' && !error && (settled || busy) ? (
+        statusBlock
+      ) : (
+        <ScanStrip
+          best={results[0]}
+          confident={confident}
+          lang={lang}
+          reverse={reverse}
+          busyText={busy ? busyText : null}
+          locked={phase === 'searching'}
+          unreadable={unreadable}
+          searched={settled}
+          error={error}
+          idleText={mode === 'camera' ? 'Halte eine Karte in den Rahmen' : 'Wähle ein Foto einer Karte aus'}
+          note={countedNote}
+          onOpen={openCandidate}
+          onAddToStack={stackMode ? addToStack : undefined}
+          stackCount={bestCount}
+        />
+      )}
+      {showResult && (
+        <button
+          type="button"
+          onClick={() => details.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className="mt-1 flex w-full items-center justify-center gap-1 py-2 text-sm font-medium text-pokemon-blue dark:text-blue-300"
+        >
+          {purpose === 'sort' && results.length > 0
+            ? 'Treffer und Angaben'
+            : results.length > 1
+              ? `${results.length - 1} weitere Treffer und Angaben`
+              : 'Angaben korrigieren'}
+          <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <div className={mobile ? 'py-3' : 'py-6'}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
+        <h1 className={mobile ? 'sr-only' : 'text-2xl font-semibold text-gray-900 dark:text-gray-100'}>Kartenscanner</h1>
+        {/* Auf dem iPhone zählt der Platz für Kamerabild und Ergebnis. */}
+        {!isMobileApp() && (
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Scanne eine Karte mit der Kamera – am besten mit dem iPhone – oder lege ein Foto ab. Gelesen werden
+            Kartennummer, Set und Name; die Bilder bleiben auf deinem Mac.
+          </p>
+        )}
+
+        {available === false && (
+          <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+            Der Kartenscanner nutzt die Texterkennung von macOS und steht deshalb nur in der Mac-App zur Verfügung.
+          </div>
+        )}
+
+        {available && (
+          <div className={`flex flex-wrap items-center gap-y-3 ${mobile ? 'gap-x-2' : 'mt-4 gap-x-6'}`}>
+          <div role="tablist" aria-label="Zweck des Scans" className="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
+            {(
+              [
+                ['collect', 'Sammeln', 'Karten für die Sammlung erfassen'],
+                ['sort', 'Sichten', 'Doppelte oder Bulk nach Wert sortieren – ändert die Sammlung nicht'],
+              ] as const
+            ).map(([value, label, title]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                title={title}
+                aria-selected={purpose === value}
+                onClick={() => setPurpose(value)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  purpose === value
+                    ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-gray-100'
+                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+            {!mobile && kindSwitch}
             <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <span className="whitespace-nowrap">Sprache der Karte</span>
+              <span className={mobile ? 'sr-only' : 'whitespace-nowrap'}>Sprache der Karte</span>
               <select
                 value={lang}
                 disabled={busy}
@@ -565,14 +653,26 @@ const Scanner: React.FC = () => {
                 ))}
               </select>
             </label>
+            {mobile && (
+              <button
+                type="button"
+                onClick={() => setShowOptions((v) => !v)}
+                aria-expanded={showOptions}
+                aria-label="Scanner-Einstellungen"
+                className={`ml-auto rounded-lg p-2.5 ${showOptions ? 'bg-pokemon-blue text-white' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'}`}
+              >
+                <AdjustmentsHorizontalIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+            {mobile && showOptions && kindSwitch}
             {purpose === 'sort' ? (
-              sortStack.length > 0 && (
+              sortStack.length > 0 && (!mobile || showOptions) && (
                 <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                   {sortTotals(sortStack, threshold, catalogSettings.sortPriceBasis).valuable.cards} lohnen sich ·{' '}
                   {formatEur(sortTotals(sortStack, threshold, catalogSettings.sortPriceBasis).valuable.value)}
                 </span>
               )
-            ) : (
+            ) : (!mobile || showOptions || stackMode) && (
             <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <input
                 type="checkbox"
@@ -592,10 +692,12 @@ const Scanner: React.FC = () => {
         )}
 
         {available && (
-          <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr]">
+          <div className={`grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr] ${mobile ? 'mt-3' : 'mt-4'}`}>
             {mode === 'camera' ? (
               <div>
-                <LiveCamera paused={busy || selected !== null} onCapture={scanCapture} />
+                <LiveCamera showControls={!mobile || showOptions} paused={busy || selected !== null} onCapture={scanCapture} />
+                {mobileResult}
+                {!mobile && (
                 <div className="mt-3 min-h-[1.25rem] text-sm" aria-live="polite">
                   {busy ? (
                     <span className="inline-flex items-center text-gray-700 dark:text-gray-200">
@@ -606,13 +708,14 @@ const Scanner: React.FC = () => {
                     hint && <span className="text-gray-500 dark:text-gray-400">{hint}</span>
                   )}
                 </div>
-                {isMobileApp() && readMs !== null && (
+                )}
+                {mobile && showOptions && readMs !== null && (
                   <p className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
                     Gelesen in {(readMs / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s
                     {ocr && (ocr.cardDetected ? ' · Kartenrand erkannt' : ' · Kartenrand nicht erkannt')}
                   </p>
                 )}
-                {preview && (
+                {!mobile && preview && (
                   <img
                     src={preview}
                     alt="Zuletzt gelesene Karte"
@@ -638,7 +741,7 @@ const Scanner: React.FC = () => {
                     setDragging(false);
                     if (!busy) onFiles(e.dataTransfer.files);
                   }}
-                  className={`relative flex aspect-[5/7] w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pokemon-blue ${
+                  className={`relative flex aspect-[5/7] ${mobile ? 'mx-auto w-[min(100%,34dvh)]' : 'w-full'} cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pokemon-blue ${
                     dragging
                       ? 'border-pokemon-blue bg-blue-50 dark:bg-blue-900/20'
                       : 'border-gray-300 bg-white hover:border-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:hover:border-gray-500'
@@ -672,6 +775,7 @@ const Scanner: React.FC = () => {
                     e.target.value = '';
                   }}
                 />
+                {mobileResult}
                 {preview && !busy && (
                   <button type="button" onClick={() => fileInput.current?.click()} className={`mt-3 w-full ${secondaryButtonSmallClass}`}>
                     <CameraIcon className="h-4 w-4" aria-hidden="true" /> Nächste Karte
@@ -687,39 +791,7 @@ const Scanner: React.FC = () => {
             )}
 
             <div className="min-w-0">
-              {(purpose === 'sort' || unreadable || countedNote) && (
-                <div className="mb-4 -mt-3">
-                  {busy ? (
-                    <ScanNotice tone="neutral" title="Wird gelesen …" text="Karte noch liegen lassen" />
-                  ) : unreadable ? (
-                    <ScanNotice
-                      title="Nicht lesbar"
-                      text={
-                        results.length > 0
-                          ? 'Gerade halten und kurz warten. Unten steht noch die vorige Karte.'
-                          : 'Gerade in den Rahmen legen und kurz warten.'
-                      }
-                    />
-                  ) : purpose === 'sort' && lastSorted ? (
-                    <SortVerdictBanner entry={lastSorted} threshold={threshold} basis={catalogSettings.sortPriceBasis} note={countedNote} metaUse={metaUsage.metaOf(lastSorted)} onCondition={(key, c) => changeCondition(key, c, true)} onOwnPrice={sortApi.setOwnPrice} onCheckPrice={checkPrice} />
-                  ) : purpose === 'collect' && count && countedNote ? (
-                    <ScanNotice tone="neutral" title={count.name} text={countedNote} />
-                  ) : (
-                    phase === 'done' && (
-                      <ScanNotice
-                        title={results.length > 0 ? 'Bitte prüfen' : 'Nicht gefunden'}
-                        text={
-                          results.length > 0
-                            ? bestCount > 0
-                              ? `Noch nicht gezählt, liegt aber schon ${bestCount}× im Stapel. Weiteres Exemplar? Unten auf „${bestCount}× im Stapel“ klicken.`
-                              : 'Noch nicht gezählt. Wähle unten die richtige Karte.'
-                            : 'Korrigiere unten die Angaben oder scanne noch einmal.'
-                        }
-                      />
-                    )
-                  )}
-                </div>
-              )}
+              {!mobile && statusBlock}
               {phase === 'idle' && (
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   Am zuverlässigsten klappt es bei Karten ab Karmesin &amp; Purpur, die unten links einen Set-Code tragen
@@ -728,7 +800,7 @@ const Scanner: React.FC = () => {
                 </p>
               )}
 
-              {error && (
+              {!mobile && error && (
                 <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
                   {error}
                 </div>
@@ -736,6 +808,7 @@ const Scanner: React.FC = () => {
 
               {showResult && (
                 <div
+                  ref={details}
                   aria-busy={busy}
                   className={`transition-opacity ${unreadable ? 'opacity-50' : busy ? 'pointer-events-none opacity-60' : ''}`}
                 >
@@ -781,15 +854,8 @@ const Scanner: React.FC = () => {
                       reverse={reverse}
                       viewOnly={purpose === 'sort'}
                       sortBasis={purpose === 'sort' ? catalogSettings.sortPriceBasis : undefined}
-                      onOpen={(c) =>
-                        setSelected({
-                          ...c,
-                          lang,
-                          variant: variantNow(),
-                          // Das Foto zeigt die gescannte Karte, also nur beim besten Treffer.
-                          photo: c === results[0] ? (scanPhoto.current ?? undefined) : undefined,
-                        })
-                      }
+                      hideBest={mobile && purpose === 'collect'}
+                      onOpen={openCandidate}
                       onAddToStack={stackMode || purpose === 'sort' ? addToStack : undefined}
                       inStack={countInStack}
                     />
