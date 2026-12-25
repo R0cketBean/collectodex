@@ -20,6 +20,7 @@ import type { OcrResult } from '../types/electron';
 import type { CatalogLang, CatalogVariant } from '../types/models';
 import { isConfident, parseScan, type RankedCandidate, type ScanInfo } from '../utils/cardScan';
 import { buildCardmarketFilter } from '../utils/catalogSettings';
+import PageHeader from '../mobile/PageHeader';
 import { isMobileApp } from '../utils/platform';
 import { PURPOSE_KEY } from '../utils/scanPurpose';
 import { openExternal } from '../utils/openExternal';
@@ -594,9 +595,9 @@ const Scanner: React.FC = () => {
   );
 
   return (
-    <div className={mobile ? 'py-3' : 'py-6'}>
+    <div className={mobile ? '' : 'py-6'}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8">
-        <h1 className={mobile ? 'sr-only' : 'text-2xl font-semibold text-gray-900 dark:text-gray-100'}>Kartenscanner</h1>
+        {mobile ? <PageHeader title="Scanner" /> : <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Kartenscanner</h1>}
         {/* Auf dem iPhone zählt der Platz für Kamerabild und Ergebnis. */}
         {!isMobileApp() && (
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import PageHeader from '../mobile/PageHeader';
 import { isMobileApp } from '../utils/platform';
 import {
   ArrowPathIcon,
@@ -215,7 +216,7 @@ const Settings: React.FC = () => {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Einstellungen</h1>
+      {isMobileApp() ? <PageHeader title="Einstellungen" back="/mehr" /> : <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Einstellungen</h1>}
 
       {/* Darstellung / Dark Mode */}
       <div className="mt-6 bg-white dark:bg-gray-800 rounded-lg shadow">

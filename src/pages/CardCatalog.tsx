@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import PageHeader from '../mobile/PageHeader';
 import { isMobileApp } from '../utils/platform';
 import { Link } from 'react-router-dom';
 import { inputClass, primaryButtonSmallClass } from '../utils/formStyles';
@@ -75,20 +76,23 @@ const CardCatalog: React.FC = () => {
   }, [series]);
 
   const ownedSum = series?.reduce((n, s) => n + s.sets.reduce((m, set) => m + ownedIn(set.id), 0), 0) ?? 0;
-  const ownedTotal = ownedSum > 0 ? ` · ${ownedSum.toLocaleString('de-DE')} davon hast du` : '';
+  const ownedTotal = ownedSum > 0 ? ` · ${ownedSum.toLocaleString('de-DE')} ${ownedSum === 1 ? 'Karte' : 'Karten'} vorhanden` : '';
 
   return (
     <div className={mobile ? '' : 'py-6'}>
       <div className={mobile ? 'px-2' : 'max-w-7xl mx-auto px-4 sm:px-6 md:px-8'}>
         <div className={mobile ? 'flex flex-wrap items-center gap-x-4 gap-y-3' : 'flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4'}>
-          <div className={mobile ? 'w-full px-1' : undefined}>
+          {mobile ? (
+            <PageHeader title="Katalog" subtitle={series && `${totals.sets} ${LANG_ADJECTIVE[lang]} Sets${ownedTotal}`} />
+          ) : (
+          <div>
             <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Kartenkatalog</h1>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               {series
-                ? `${totals.sets} ${LANG_ADJECTIVE[lang]} Sets · ${totals.cards.toLocaleString('de-DE')} Karten${mobile ? ownedTotal : ' · Preise von Cardmarket'}`
+                ? `${totals.sets} ${LANG_ADJECTIVE[lang]} Sets · ${totals.cards.toLocaleString('de-DE')} Karten · Preise von Cardmarket`
                 : 'Sets mit Cardmarket-Preisen'}
             </p>
-            {unlinkedCount > 0 && !isMobileApp() && (
+            {unlinkedCount > 0 && (
               <Link
                 to="/katalog/verknuepfen"
                 className="mt-2 inline-block text-sm text-pokemon-blue dark:text-blue-300 hover:underline"
@@ -97,6 +101,7 @@ const CardCatalog: React.FC = () => {
               </Link>
             )}
           </div>
+          )}
           <div className={`inline-flex rounded-md shadow-sm ${mobile ? 'w-full' : 'sm:ml-auto'}`} role="group" aria-label="Katalogsprache">
             {CATALOG_LANGUAGES.map((l, i) => (
               <button

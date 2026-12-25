@@ -9,8 +9,9 @@ import {
   RectangleStackIcon,
 } from '@heroicons/react/24/outline';
 import GlobalSearch from '../components/common/GlobalSearch';
+import { CardMark, headerButtonClass, headerColor, headerMarkClass, HeaderSlot } from './PageHeader';
 
-// Rahmen der iPhone-App: Inhalt, darunter eine feste Leiste mit fünf Punkten.
+// Rahmen der iPhone-App: Kopf (Inhalt kommt von der Seite, siehe PageHeader), Inhalt, darunter eine feste Leiste mit fünf Punkten.
 // Die Seiten selbst sind dieselben wie in der Desktop-App.
 
 const TABS = [
@@ -27,6 +28,7 @@ const isActive = (path: string, tab: (typeof TABS)[number]) =>
 const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { pathname } = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
@@ -34,21 +36,19 @@ const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-gray-100 dark:bg-gray-900">
-      <header className="flex items-center justify-between bg-white pl-4 pr-1 pt-[env(safe-area-inset-top)] shadow-sm dark:bg-gray-950">
-        <span className="text-base font-semibold text-gray-900 dark:text-gray-100">CollectODex</span>
-        <button
-          type="button"
-          aria-label="Sammlung durchsuchen"
-          onClick={() => setSearchOpen(true)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-gray-600 active:bg-gray-200 dark:text-gray-300 dark:active:bg-gray-800"
-        >
-          <MagnifyingGlassIcon className="h-6 w-6" aria-hidden="true" />
-        </button>
+      <header className={`relative z-10 overflow-hidden pt-[env(safe-area-inset-top)] text-white ${headerColor}`}>
+        <CardMark className={`${headerMarkClass} -bottom-24`} />
+        <div className="relative flex min-h-[3.5rem] items-center gap-2 px-4 pb-2 pt-1">
+          <div ref={setSlot} className="flex min-w-0 flex-1 items-center gap-2" />
+          <button type="button" aria-label="Sammlung durchsuchen" onClick={() => setSearchOpen(true)} className={headerButtonClass}>
+            <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Den Seitenabstand bringen die meisten Seiten selbst mit. */}
       <main ref={mainRef} className="relative z-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 pb-6 pt-3">
-        {children}
+        <HeaderSlot.Provider value={slot}>{children}</HeaderSlot.Provider>
       </main>
 
       <nav

@@ -3,5 +3,12 @@
   "appName": "CollectODex",
   "webDir": "build",
   "loggingBehavior": "none",
-  "ios": { "contentInset": "never" }
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
 }

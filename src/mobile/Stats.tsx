@@ -4,6 +4,7 @@ import { colorClassForCategory } from '../utils/categoryVisuals';
 import { formatEur, formatInteger } from '../utils/format';
 import { historyPoints, historySince } from '../utils/valueHistory';
 import { sortRows } from './collectionRows';
+import PageHeader from './PageHeader';
 import { Chips, ItemRow, panelClass, Profit, rowListClass, SectionTitle } from './ui';
 import { useCollectionRows } from './useCollectionRows';
 import { useItemEditor } from './useItemEditor';
@@ -37,8 +38,8 @@ const Stats: React.FC = () => {
 
   return (
     <div className="px-2">
-      <h1 className="px-1 text-2xl font-semibold text-gray-900 dark:text-gray-100">Statistik</h1>
-      <dl className={`${panelClass} mt-3 grid grid-cols-2 gap-x-4 gap-y-3 p-4`}>
+      <PageHeader title="Statistik" back="/" />
+      <dl className={`${panelClass} grid grid-cols-2 gap-x-4 gap-y-3 p-4`}>
         <div>
           <dt className="text-sm text-gray-500 dark:text-gray-400">Aktueller Wert</dt>
           <dd className="text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatEur(summary.totalValue)}</dd>

@@ -16,6 +16,7 @@ import {
   VIEW_ALL,
   VIEW_DUPLICATES,
 } from './collectionRows';
+import PageHeader, { headerButtonClass } from './PageHeader';
 import { Chips, ItemRow, panelClass, Profit, rowListClass } from './ui';
 import { useCollectionRows } from './useCollectionRows';
 import { useItemEditor } from './useItemEditor';
@@ -78,13 +79,14 @@ const Collection: React.FC = () => {
 
   return (
     <div className="px-2">
-      <div className="flex items-center justify-between">
-        <h1 className="px-1 text-2xl font-semibold text-gray-900 dark:text-gray-100">Sammlung</h1>
-        <div className="flex gap-2">
+      <PageHeader
+        title="Sammlung"
+        actions={
+          <>
           <Link
             to="/wunschliste"
             aria-label={`Wunschliste, ${wishes.length} Karten`}
-            className="flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-medium tabular-nums text-gray-700 active:bg-gray-200 dark:bg-gray-800 dark:text-gray-200"
+            className={`${headerButtonClass} px-3`}
           >
             <HeartIcon className="h-5 w-5" aria-hidden="true" />
             {wishes.length}
@@ -94,13 +96,13 @@ const Collection: React.FC = () => {
               type="button"
               aria-label={`Eintrag in „${category.name}“ anlegen`}
               onClick={() => create(category)}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-pokemon-blue text-white active:opacity-80"
+              className={headerButtonClass}
             >
               <PlusIcon className="h-6 w-6" aria-hidden="true" />
             </button>
           ) : (
             // Ohne gewählte Kategorie fragt das iPhone mit seiner eigenen Auswahl nach.
-            <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-pokemon-blue text-white">
+            <span className={headerButtonClass}>
               <PlusIcon className="h-6 w-6" aria-hidden="true" />
               <select
                 aria-label="Eintrag anlegen in Kategorie"
@@ -122,10 +124,11 @@ const Collection: React.FC = () => {
               </select>
             </span>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="mt-2">
+      <div>
         <Chips label="Ansicht" value={view} options={views} onChange={(id) => set('ansicht', id)} />
       </div>
 

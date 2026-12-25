@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChartBarIcon, ChevronRightIcon, Cog6ToothIcon, HeartIcon } from '@heroicons/react/24/outline';
+import PageHeader from './PageHeader';
 import { rowListClass } from './ui';
 
 const LINKS = [
@@ -12,8 +13,8 @@ const LINKS = [
 /** Fünfter Punkt der unteren Leiste. Der Abgleich mit dem Mac/PC kommt hier dazu. */
 const More: React.FC = () => (
   <div className="px-2">
-    <h1 className="px-1 text-2xl font-semibold text-gray-900 dark:text-gray-100">Mehr</h1>
-    <ul className={`${rowListClass} mt-3`}>
+    <PageHeader title="Mehr" />
+    <ul className={rowListClass}>
       {LINKS.map((l) => (
         <li key={l.href}>
           <Link to={l.href} className="flex min-h-[3.5rem] items-center gap-3 px-4 text-gray-900 active:bg-gray-100 dark:text-gray-100 dark:active:bg-gray-700">

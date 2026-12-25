@@ -25,6 +25,7 @@ import {
 import { cardOwnership, catalogSetKey, linkedItemsByCard } from '../utils/catalogOwnership';
 import { buildCardmarketFilter } from '../utils/catalogSettings';
 import { primaryButtonClass, secondaryButtonSmallClass, selectClass } from '../utils/formStyles';
+import PageHeader from '../mobile/PageHeader';
 import { isMobileApp } from '../utils/platform';
 import { openExternal } from '../utils/openExternal';
 import type { StackEntry } from '../utils/scanStack';
@@ -164,7 +165,7 @@ const Wishlist: React.FC = () => {
   return (
     <div className={isMobileApp() ? '' : 'py-6'}>
       <div className={isMobileApp() ? 'px-2' : 'max-w-6xl mx-auto px-4 sm:px-6 md:px-8'}>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Wunschliste</h1>
+        {isMobileApp() ? <PageHeader title="Wunschliste" back="/sammlung" /> : <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">Wunschliste</h1>}
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Karten, die du gern hättest. Trägst du einen Zielpreis ein, rückt die Karte nach oben, sobald der
           30-Tage-Schnitt ihn erreicht.

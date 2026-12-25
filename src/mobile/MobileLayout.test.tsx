@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import MobileLayout from './MobileLayout';
+import PageHeader from './PageHeader';
 
 vi.mock('../components/common/GlobalSearch', () => ({ default: () => null }));
 
@@ -30,5 +31,27 @@ describe('Untere Leiste', () => {
     expect(activeAt('/scanner')).toEqual(['Scanner']);
     expect(activeAt('/wunschliste')).toEqual(['Sammlung']);
     expect(activeAt('/settings')).toEqual(['Mehr']);
+  });
+});
+
+describe('Gemeinsamer Kopf', () => {
+  it('zeigt Titel und Knöpfe der Seite neben der Suche und führt von Unterseiten zurück', () => {
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <MobileLayout>
+          <Routes>
+            <Route path="/settings" element={<PageHeader title="Einstellungen" back="/mehr" />} />
+            <Route path="/mehr" element={<PageHeader title="Mehr" actions={<button type="button">Aktion</button>} />} />
+          </Routes>
+        </MobileLayout>
+      </MemoryRouter>
+    );
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByRole('heading', { level: 1 }).textContent).toBe('Einstellungen');
+    expect(header.getByRole('button', { name: 'Sammlung durchsuchen' })).toBeTruthy();
+    fireEvent.click(header.getByRole('button', { name: 'Zurück' }));
+    expect(header.getByRole('heading', { level: 1 }).textContent).toBe('Mehr');
+    expect(header.queryByRole('button', { name: 'Zurück' })).toBeNull();
+    expect(header.getByRole('button', { name: 'Aktion' })).toBeTruthy();
   });
 });

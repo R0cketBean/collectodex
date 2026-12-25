@@ -30,6 +30,7 @@ import {
   type CardDetail,
   type SetDetail,
 } from '../services/tcgdex';
+import PageHeader from '../mobile/PageHeader';
 import { isMobileApp } from '../utils/platform';
 import { inputClass, selectClass } from '../utils/formStyles';
 import { wishedVariants } from '../utils/wishlist';
@@ -206,7 +207,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
   if (error) {
     return (
       <div className="py-6 max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-        <BackLink />
+        {mobile ? <PageHeader title="Set" back="/katalog" /> : <BackLink />}
         <p className="mt-6 rounded-lg bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-700 dark:text-red-300">{error}</p>
       </div>
     );
@@ -217,27 +218,33 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
   return (
     <div className={mobile ? '' : 'py-6'}>
       <div className={mobile ? 'px-2' : 'max-w-7xl mx-auto px-4 sm:px-6 md:px-8'}>
-        <BackLink />
+        {mobile ? (
+          <PageHeader
+            title={set?.name ?? 'Set wird geladen…'}
+            subtitle={
+              set && (
+                <>
+                  {set.originalName && <span lang="ja">{set.originalName} · </span>}
+                  {set.serie?.name}
+                  {set.releaseDate && ` · ${set.releaseDate.slice(0, 4)}`}
+                </>
+              )
+            }
+            back="/katalog"
+          />
+        ) : (
+          <BackLink />
+        )}
 
         {/* Kopf mit Setwert; am iPhone mit dem Bestand in einem Feld, damit die Karten bald kommen. */}
         {mobile ? (
-          <div className="mt-2 rounded-2xl bg-white p-4 shadow-sm dark:bg-gray-800">
-            <div className="flex items-center gap-3">
+          <div className="rounded-2xl bg-white p-4 shadow-sm dark:bg-gray-800">
+            <div className="flex items-center gap-4">
               {set && (
-                <FallbackImage sources={setLogoSources(set, set.serie?.id, lang)} alt="" className="h-10 max-w-[5.5rem] object-contain" />
+                <FallbackImage sources={setLogoSources(set, set.serie?.id, lang)} alt="" className="h-12 max-w-[6rem] object-contain" />
               )}
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">{set?.name ?? 'Set wird geladen…'}</h1>
-                {set && (
-                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                    {set.originalName && <span lang="ja">{set.originalName} · </span>}
-                    {set.serie?.name}
-                    {set.releaseDate && ` · ${set.releaseDate.slice(0, 4)}`}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="mt-3 flex items-baseline justify-between gap-3 text-sm tabular-nums text-gray-900 dark:text-gray-100">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm tabular-nums text-gray-900 dark:text-gray-100">
               <span className="font-semibold">
                 {ownership.ownedCards} von {ownership.total || cardTotal} Karten
               </span>
@@ -259,6 +266,8 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
                 className="h-full rounded-full bg-green-500 transition-all"
                 style={{ width: `${ownership.total ? (ownership.ownedCards / ownership.total) * 100 : 0}%` }}
               />
+            </div>
+              </div>
             </div>
             <dl className="mt-3 flex justify-between gap-3 text-sm">
               <div>

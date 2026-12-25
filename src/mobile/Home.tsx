@@ -7,6 +7,7 @@ import { PURPOSE_KEY } from '../utils/scanPurpose';
 import { formatEur, formatInteger } from '../utils/format';
 import { primaryButtonClass, secondaryButtonClass } from '../utils/formStyles';
 import { duplicateRows, sortRows, VIEW_DUPLICATES } from './collectionRows';
+import PageHeader, { CardMark, headerColor, headerMarkClass } from './PageHeader';
 import { ItemRow, panelClass, Profit, rowListClass, SectionTitle } from './ui';
 import { useCollectionRows } from './useCollectionRows';
 import { useItemEditor } from './useItemEditor';
@@ -42,14 +43,28 @@ const Home: React.FC = () => {
 
   return (
     <div className="px-2">
-      <h1 className="sr-only">Start</h1>
-      <Link to="/statistik" className="block rounded-2xl bg-pokemon-blue p-5 text-white shadow active:opacity-90">
-        <span className="flex items-center justify-between text-sm font-medium text-blue-100">
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2.5">
+            <CardMark className="h-7 flex-shrink-0 text-pokemon-yellow" />
+            CollectODex
+          </span>
+        }
+      />
+      {/* Setzt das Band des Kopfes fort; der Streifen darüber füllt die Lücke beim Zurückfedern. */}
+      <Link
+        to="/statistik"
+        className={`relative -mx-4 -mt-3 block rounded-b-3xl px-5 pb-5 pt-1 text-white before:absolute before:inset-x-0 before:bottom-full before:h-screen before:bg-inherit active:text-blue-100 ${headerColor}`}
+      >
+        <span className="absolute inset-0 overflow-hidden rounded-b-3xl" aria-hidden="true">
+          <CardMark className={`${headerMarkClass} -top-24`} />
+        </span>
+        <span className="relative flex items-center justify-between text-sm font-medium text-blue-100">
           Gesamtwert
           <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
         </span>
-        <span className="mt-1 block text-4xl font-bold tabular-nums">{formatEur(summary.totalValue)}</span>
-        <span className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="relative mt-1 block text-4xl font-bold tabular-nums">{formatEur(summary.totalValue)}</span>
+        <span className="relative mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="rounded-full bg-white px-3 py-1 font-semibold dark:bg-gray-900">
             <Profit value={summary.totalValue} cost={summary.totalCost} />
           </span>
