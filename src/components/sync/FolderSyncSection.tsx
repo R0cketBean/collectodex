@@ -43,9 +43,14 @@ const FolderSyncSection: React.FC = () => {
     return (
       <div className="mt-1 space-y-4">
         <p className={muted}>
-          Wähle auf jedem Gerät einmal denselben Ordner, am einfachsten in iCloud Drive
-          {isMobileApp() ? '' : ' (unter Windows mit „iCloud für Windows“)'}. Danach gleichen sich deine Geräte von selbst ab:
-          Einträge, Bilder, Wunschliste und Häkchen im Katalog.
+          Wähle auf jedem Gerät einmal denselben Ort, am einfachsten iCloud Drive selbst. Die App legt dort einen Ordner
+          „CollectODex-Abgleich“ an. Danach gleichen sich deine Geräte von selbst ab: Einträge, Bilder, Wunschliste und Häkchen im
+          Katalog.
+        </p>
+        <p className={muted}>
+          {isMobileApp()
+            ? 'So geht es: „Durchsuchen“ antippen, „iCloud Drive“ öffnen, dann oben rechts „Öffnen“.'
+            : 'Unter Windows brauchst du dafür „iCloud für Windows“.'}
         </p>
         {error}
         <button type="button" onClick={() => void sync.connect()} className={primaryButtonClass}>

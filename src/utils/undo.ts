@@ -3,7 +3,9 @@ import type { CollectionItem } from '../types/models';
 // Rückgängig für Löschen und Massenbearbeitung (#131). Vor der Änderung wird
 // der alte Stand der betroffenen Einträge festgehalten; „Rückgängig“ spielt
 // ihn in die dann aktuelle Liste zurück, ohne spätere Änderungen an anderen
-// Einträgen anzutasten.
+// Einträgen anzutasten. Wiederhergestelltes gilt als gerade geändert: Hat ein
+// anderes Gerät die Löschung oder Änderung schon übernommen, würde sie sonst
+// beim nächsten Abgleich wiederkommen.
 
 export interface RemovedItem {
   item: CollectionItem;
@@ -22,13 +24,13 @@ export const captureRemoved = (items: CollectionItem[], ids: string[]): RemovedI
 };
 
 /** Setzt gelöschte Einträge wieder an ihre alte Stelle. Schon vorhandene bleiben unberührt. */
-export const restoreRemoved = (items: CollectionItem[], removed: RemovedItem[]): CollectionItem[] => {
+export const restoreRemoved = (items: CollectionItem[], removed: RemovedItem[], now = new Date()): CollectionItem[] => {
   const present = new Set(items.map((item) => item.id));
   const missing = removed.filter(({ item }) => !present.has(item.id)).sort((a, b) => a.index - b.index);
   if (missing.length === 0) return items;
   const result = [...items];
   for (const { item, index } of missing) {
-    result.splice(Math.min(index, result.length), 0, item);
+    result.splice(Math.min(index, result.length), 0, { ...item, updatedAt: now });
   }
   return result;
 };
@@ -40,7 +42,7 @@ export const captureChanged = (items: CollectionItem[], ids: string[]): Collecti
 };
 
 /** Stellt den festgehaltenen Stand wieder her. Inzwischen gelöschte Einträge bleiben gelöscht. */
-export const restoreChanged = (items: CollectionItem[], before: CollectionItem[]): CollectionItem[] => {
-  const byId = new Map(before.map((item) => [item.id, item]));
+export const restoreChanged = (items: CollectionItem[], before: CollectionItem[], now = new Date()): CollectionItem[] => {
+  const byId = new Map(before.map((item) => [item.id, { ...item, updatedAt: now }]));
   return items.map((item) => byId.get(item.id) ?? item);
 };

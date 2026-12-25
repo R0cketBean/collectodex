@@ -679,7 +679,7 @@ const syncRootPath = () => {
 const syncFolderInfo = () => {
   const root = store.get(SYNC_FOLDER_KEY);
   if (typeof root !== 'string' || !root) return null;
-  return { name: root, device: os.hostname().replace(/\.local$/, ''), available: fs.existsSync(root) };
+  return { name: syncFolder.displayName(root, os.homedir()), device: os.hostname().replace(/\.local$/, ''), available: fs.existsSync(root) };
 };
 
 handle('sync:choose-folder', async () => {

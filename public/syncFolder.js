@@ -25,6 +25,15 @@ const READ_TIMEOUT_MS = 30_000;
  */
 const syncRoot = (chosen) => (path.basename(chosen) === FOLDER_NAME ? chosen : path.join(chosen, FOLDER_NAME));
 
+/** Lesbarer Ort des Ordners; der echte Pfad von iCloud Drive ist lang und technisch. */
+const displayName = (root, home) => {
+  const icloud = path.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+  if (root === icloud || root.startsWith(icloud + path.sep)) {
+    return ['iCloud Drive', ...path.relative(icloud, root).split(path.sep)].filter(Boolean).join(' / ');
+  }
+  return root;
+};
+
 const checkName = (name) => {
   if (typeof name !== 'string' || !SAFE_NAME.test(name)) throw new Error('Unzulässiger Dateiname.');
   return name;
@@ -152,4 +161,4 @@ const pullImages = async (root, imagesDir, refs, timeoutMs = READ_TIMEOUT_MS) =>
   return result;
 };
 
-module.exports = { FOLDER_NAME, syncRoot, prepare, listFiles, readFile, writeFile, pushImages, pullImages };
+module.exports = { FOLDER_NAME, syncRoot, displayName, prepare, listFiles, readFile, writeFile, pushImages, pullImages };

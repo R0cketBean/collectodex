@@ -28,6 +28,12 @@ describe('Gemeinsamer Ordner am Mac/PC', () => {
     expect(sync.syncRoot(root)).toBe(root);
   });
 
+  it('nennt iCloud Drive beim Namen, andere Orte mit ihrem Pfad', () => {
+    const icloud = join('/Users/x', 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+    expect(sync.displayName(join(icloud, 'CollectODex-Abgleich'), '/Users/x')).toBe('iCloud Drive / CollectODex-Abgleich');
+    expect(sync.displayName(root, '/Users/x')).toBe(root);
+  });
+
   it('schreibt und liest Gerätedateien, fremde Dateien bleiben unbeachtet', async () => {
     writeFileSync(join(root, 'Urlaub.json'), '{}');
     await sync.writeFile(root, 'geraet-a1.json', '{"x":"Glurak ß"}');

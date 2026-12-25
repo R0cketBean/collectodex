@@ -66,13 +66,16 @@ export const addWish = (list: Wish[], wish: NewWish, now = new Date()): Wish[] =
 
 export const removeWishes = (list: Wish[], keys: string[]): Wish[] => list.filter((w) => !keys.includes(wishKey(w)));
 
-/** Legt entfernte Wünsche samt Zielpreis wieder an ihre alte Stelle (Rückgängig). */
-export const restoreWishes = (list: Wish[], before: Wish[], keys: string[]): Wish[] => {
+/**
+ * Legt entfernte Wünsche samt Zielpreis wieder an ihre alte Stelle (Rückgängig).
+ * Sie gelten als gerade geändert, damit ein Abgleich sie nicht erneut löscht.
+ */
+export const restoreWishes = (list: Wish[], before: Wish[], keys: string[], now = new Date()): Wish[] => {
   let result = list;
   before.forEach((wish, index) => {
     const key = wishKey(wish);
     if (!keys.includes(key) || result.some((w) => wishKey(w) === key)) return;
-    result = [...result.slice(0, index), wish, ...result.slice(index)];
+    result = [...result.slice(0, index), { ...wish, updatedAt: now.toISOString() }, ...result.slice(index)];
   });
   return result;
 };

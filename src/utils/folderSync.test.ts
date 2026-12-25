@@ -200,6 +200,17 @@ describe('Abgleich über den gemeinsamen Ordner', () => {
     expect(phone.ids).toHaveLength(10);
   });
 
+  it('behält einen zurückgeholten Eintrag, auch wenn die Löschung schon verteilt war', async () => {
+    await connect();
+    mac.remove('Turtok', 5);
+    await mac.run();
+    await phone.run();
+    expect(phone.ids).toEqual(['Glurak']);
+    mac.put(item('Turtok', 6));
+    for (let i = 0; i < 2; i += 1) for (const d of [mac, phone]) await d.run();
+    expect([mac.ids, phone.ids]).toEqual([['Glurak', 'Turtok'], ['Glurak', 'Turtok']]);
+  });
+
   it('eine leere Sammlung auf einem Gerät löscht nichts auf dem anderen', async () => {
     await connect();
     phone.state = { ...phone.state, items: [] };

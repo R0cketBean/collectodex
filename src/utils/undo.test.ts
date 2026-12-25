@@ -43,3 +43,15 @@ describe('Massenbearbeitung rückgängig machen', () => {
     expect(ids(restoreChanged([all[1]], before))).toEqual(['b']);
   });
 });
+
+describe('Rückgängig und Abgleich', () => {
+  const now = new Date(2030, 0, 1);
+
+  it('gilt als neueste Änderung, damit eine schon verteilte Löschung nicht wiederkommt', () => {
+    const all = [item('a'), item('b')];
+    const [a, b] = restoreRemoved([all[0]], captureRemoved(all, ['b']), now);
+    expect(a).toBe(all[0]);
+    expect(b.updatedAt).toBe(now);
+    expect(restoreChanged(all, captureChanged(all, ['b']), now).map((i) => i.updatedAt)).toEqual([all[0].updatedAt, now]);
+  });
+});

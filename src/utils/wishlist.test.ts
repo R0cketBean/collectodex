@@ -44,7 +44,9 @@ describe('Wunschliste', () => {
     const keys = [wishKey(card('a-2'))];
     const after = removeWishes(before, keys);
     expect(ids(after)).toEqual(['a-3', 'a-1']);
-    expect(restoreWishes(after, before, keys)).toEqual(before);
+    const now = new Date(2027, 0, 1);
+    const at = now.toISOString();
+    expect(restoreWishes(after, before, keys, now)).toEqual(before.map((w) => (keys.includes(wishKey(w)) ? { ...w, updatedAt: at } : w)));
     expect(restoreWishes(before, before, keys)).toEqual(before);
   });
 
