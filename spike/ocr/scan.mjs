@@ -36,11 +36,12 @@ async function read(eng, img, lang, isCard) {
   if (!foot(full)) { const before = card.clone(); turn(cv.ROTATE_180); const other = await eng.recognize(card, lang, isCard); if (foot(other) || score(other) > score(full)) { full = other; before.delete(); } else { card.delete(); card = before; } }
   const W = card.cols, H = card.rows, out = norm(full, W, H, 'full');
   for (const f of [[0, 0.88, 0.6, 0.12], [0.6, 0.88, 0.4, 0.12]]) { const roi = card.roi(new cv.Rect(Math.round(f[0] * W), Math.round(f[1] * H), Math.floor(f[2] * W), Math.floor(f[3] * H))), z = new cv.Mat(), k = Math.max(1, Math.min(4, 1280 / roi.cols)); cv.resize(roi, z, new cv.Size(0, 0), k, k, cv.INTER_CUBIC); out.push(...norm(await eng.recognize(z, lang), z.cols, z.rows, 'bottom', f)); roi.delete(); z.delete(); }
-  return { card, isCard, lines: out, has: out.some((l) => NUMBER.test(l.text)) };
+  return { card, isCard, lines: out, has: out.some((l) => NUMBER.test(l.text)), footer: out.some((l) => l.y > 0.85 && FOOTER.test(l.text)) };
 }
 export async function scan(eng, file, lang) {
   const { data, info } = await sharp(file).rotate().removeAlpha().raw().toBuffer({ resolveWithObject: true }), img = new cv.Mat(info.height, info.width, cv.CV_8UC3); img.data.set(data);
-  let first, hit; for (const c of quads(img)) { const h = Math.round(Math.max(900, Math.min(1400, c.h))), flat = warp(img, c.q, Math.round(h * 63 / 88), h, cv.INTER_CUBIC), r = await read(eng, flat, lang, true); flat.delete(); if (!r) continue; if (r.has) { hit = r; break; } first ??= r; }
+  let first, hit; for (const c of quads(img)) { const h = Math.round(Math.max(900, Math.min(1400, c.h))), flat = warp(img, c.q, Math.round(h * 63 / 88), h, cv.INTER_CUBIC), r = await read(eng, flat, lang, true); flat.delete(); if (!r) continue; if (r.has || (eng.fast && r.footer)) { // Fußzeile unten lesbar: Karte sitzt richtig, weitere Ausschnitte bringen nichts
+ hit = r; break; } first ??= r; }
   if (!hit) { const whole = await read(eng, img, lang, false); hit = whole.has ? whole : first ?? whole; } img.delete();
   return { width: hit.card.cols, height: hit.card.rows, cardDetected: hit.isCard, lines: hit.lines, rgb: { data: Buffer.from(hit.card.data), width: hit.card.cols, height: hit.card.rows } };
 }

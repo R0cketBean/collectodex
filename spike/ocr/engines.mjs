@@ -69,6 +69,7 @@ export async function tesseract() {
 }
 export const ENGINES = {
   'v6small': () => paddle({ det: 'PP-OCRv6_small_det', recs: { de: 'PP-OCRv6_small_rec' } }),
+  'v6small-b': async () => ({ ...(await paddle({ det: 'PP-OCRv6_small_det', recs: { de: 'PP-OCRv6_small_rec' } })), fast: true }),
   'v6small-wasm': () => paddle({ det: 'PP-OCRv6_small_det', recs: { de: 'PP-OCRv6_small_rec' }, rt: 'web' }),
   'v6tiny': () => paddle({ det: 'PP-OCRv6_tiny_det', recs: { de: 'PP-OCRv6_tiny_rec' } }),
   'v5mobile': () => paddle({ det: 'PP-OCRv5_mobile_det', recs: { de: 'latin_PP-OCRv5_mobile_rec', ja: 'PP-OCRv5_mobile_rec' } }),
