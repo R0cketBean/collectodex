@@ -60,7 +60,7 @@ const png = (img) => sharp(Buffer.from(img.data), { raw: { width: img.cols, heig
 export async function winrt() {
   const dir = mkdtempSync(join(tmpdir(), 'ocr-')), p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'winrt.ps1'], { stdio: ['pipe', 'pipe', 'inherit'] });
   const it = createInterface({ input: p.stdout })[Symbol.asyncIterator](); console.error('WinRT-Sprachen:', (await it.next()).value); let k = 0;
-  return { async recognize(img, lang) { const f = join(dir, `${k++ % 4}.png`); writeFileSync(f, await png(img)); p.stdin.write(`${lang}|${f}\n`); const r = JSON.parse((await it.next()).value); if (r.error) throw new Error(r.error); return [].concat(r.lines ?? []).map((l) => ({ confidence: 0.9, ...l })); }, close: () => p.stdin.end() };
+  return { async recognize(img, lang) { const f = join(dir, `${k++}.png`); writeFileSync(f, await png(img)); p.stdin.write(`${lang}|${f}\n`); const r = JSON.parse((await it.next()).value); if (r.error) throw new Error(r.error); return [].concat(r.lines ?? []).map((l) => ({ confidence: 0.9, ...l })); }, close: () => p.stdin.end() };
 }
 export async function tesseract() {
   const { createWorker } = await import('tesseract.js'); const w = {};

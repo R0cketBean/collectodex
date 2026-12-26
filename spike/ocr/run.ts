@@ -16,9 +16,9 @@ if (engine === 'mac') {
   run = async (f, l) => { const r: any = await scan(e, f, l); return { ...r, img: () => print(sharp(r.rgb.data, { raw: { width: r.rgb.width, height: r.rgb.height, channels: 3 } })) }; }; close = () => e.close?.();
 }
 const out: string[] = []; let warm = false;
-for (const [k, c] of cards.entries()) { if (k % n !== i) continue; for (const v of ['sauber', 'foto', 'hart']) {
+for (const [k, c] of cards.entries()) { if (k % n !== i || (process.env.NUR && c.lang !== process.env.NUR)) continue; for (const v of ['sauber', 'foto', 'hart']) {
   const f = `data/${String(k).padStart(2, '0')}-${v}.jpg`; if (filter && !f.includes(filter)) continue;
   if (!warm) { await run(f, c.lang).catch(() => {}); warm = true; }
   const t = performance.now(); try { const r = await run(f, c.lang), ms = performance.now() - t; out.push(JSON.stringify({ k, v, ms: Math.round(ms), card: r.cardDetected, lines: r.lines, fp: await r.img() })); } catch (e) { out.push(JSON.stringify({ k, v, error: String(e), lines: [] })); }
 } }
-writeFileSync(`out/${engine}-${i}.jsonl`, out.join('\n') + '\n'); await close(); console.log(engine, shard, out.length, 'Bilder'); process.exit(0);
+writeFileSync(`out/${engine}-${i}${process.env.NUR ? { de: 0, en: 1, ja: 2 }[process.env.NUR] : ''}.jsonl`, out.join('\n') + '\n'); await close(); console.log(engine, shard, out.length, 'Bilder'); process.exit(0);
