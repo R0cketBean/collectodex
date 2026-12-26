@@ -1,6 +1,8 @@
 // Stellt die Texterkennung des Kartenscanners für Windows (x64) zusammen:
 // Pakete aus native/win-ocr, die Modelle von PaddleOCR und die Lizenzen landen
 // in native/bin/win-ocr; electron-builder legt den Ordner unter Resources ab.
+// (node_modules steht in package.json als eigener Eintrag: electron-builder lässt
+// Unterordner mit diesem Namen sonst stillschweigend weg.)
 //
 //   node scripts/build-win-ocr.mjs
 //

@@ -192,6 +192,13 @@
           "filter": [
             "**/*"
           ]
+        },
+        {
+          "from": "native/bin/win-ocr/node_modules",
+          "to": "bin/win-ocr/node_modules",
+          "filter": [
+            "**/*"
+          ]
         }
       ],
       "requestedExecutionLevel": "asInvoker",

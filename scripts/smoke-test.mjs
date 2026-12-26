@@ -68,7 +68,14 @@ const main = async () => {
       if (!(await app.evaluate('window.electronAPI.isScannerAvailable()'))) {
         throw new Error('Die Texterkennung des Kartenscanners fehlt im Paket (npm run build:native bzw. build:win-ocr).');
       }
-      log('Kartenscanner: Texterkennung ist im Paket');
+      // Ein leeres Bild lesen lassen: Fehlt ein Teil im Paket, scheitert schon der Start.
+      const lines = await app.evaluate(`(() => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 420 });
+        canvas.getContext('2d').fillRect(0, 0, 300, 420);
+        return window.electronAPI.recognizeCard(canvas.toDataURL('image/jpeg'), 'de').then((r) => r.lines.length);
+      })()`);
+      if (typeof lines !== 'number') throw new Error('Die Texterkennung des Kartenscanners antwortet nicht richtig.');
+      log('Kartenscanner: Texterkennung ist im Paket und läuft');
     }
 
     // 2. Eintrag über die Oberfläche anlegen
