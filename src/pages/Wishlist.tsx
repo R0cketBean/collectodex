@@ -26,6 +26,7 @@ import { cardOwnership, catalogSetKey, linkedItemsByCard } from '../utils/catalo
 import { buildCardmarketFilter } from '../utils/catalogSettings';
 import { primaryButtonClass, secondaryButtonSmallClass, selectClass } from '../utils/formStyles';
 import PageHeader from '../mobile/PageHeader';
+import ScrollTools from '../mobile/ScrollTools';
 import { isMobileApp } from '../utils/platform';
 import { openExternal } from '../utils/openExternal';
 import type { StackEntry } from '../utils/scanStack';
@@ -220,6 +221,7 @@ const Wishlist: React.FC = () => {
               scannedLabel="Zuletzt hinzugefügt"
             />
 
+            {isMobileApp() && <ScrollTools />}
             <ul className="divide-y divide-gray-100 dark:divide-gray-700">
               {shown.map((e) => {
                 const wish = byKey.get(e.key);

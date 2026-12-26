@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findScanCandidates, type CatalogSource } from './cardScan';
+import { isConfident } from '../utils/cardScan';
 import type { VisualCard, VisualMatcher } from './imageMatch';
 import type { CardBrief, SetBrief, SetDetail } from './tcgdex';
 
@@ -64,6 +65,15 @@ describe('findScanCandidates', () => {
   it('sucht über den Namen, wenn weder Code noch Gesamtzahl passen', async () => {
     const { candidates: ranked } = await findScanCandidates({ name: 'Glurak' }, source());
     expect(ranked[0]).toMatchObject({ cardId: 'sv03.5-006', setId: 'sv03.5', official: 165 });
+  });
+
+  it('findet Promos allein über ihre Nummer („SWSH139“) als sicheren Treffer', async () => {
+    const promo = set('swshp', 'SCSC Promokarten', 307, [['SWSH139', 'Pikachu-V'], ['SWSH050', 'Glurak-V']]);
+    const src = source({ set: vi.fn(async () => promo) });
+    const { candidates } = await findScanCandidates({ number: 'SWSH50', name: 'Glurak V' }, src);
+    expect(candidates.map((c) => c.cardId)).toEqual(['swshp-SWSH050']);
+    expect(isConfident(candidates)).toBe(true);
+    expect(src.allSets).not.toHaveBeenCalled();
   });
 
   it('zeigt namensgleiche Karten, wenn die gelesene Nummer im Katalog fehlt', async () => {

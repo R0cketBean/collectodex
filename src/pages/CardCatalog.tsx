@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PageHeader from '../mobile/PageHeader';
+import ScrollTools from '../mobile/ScrollTools';
 import { isMobileApp } from '../utils/platform';
 import { Link } from 'react-router-dom';
 import { inputClass, primaryButtonSmallClass } from '../utils/formStyles';
@@ -78,6 +79,52 @@ const CardCatalog: React.FC = () => {
   const ownedSum = series?.reduce((n, s) => n + s.sets.reduce((m, set) => m + ownedIn(set.id), 0), 0) ?? 0;
   const ownedTotal = ownedSum > 0 ? ` · ${ownedSum.toLocaleString('de-DE')} ${ownedSum === 1 ? 'Karte' : 'Karten'} vorhanden` : '';
 
+  // Sprache, Auswahl und Suche; am iPhone auch beim Scrollen über den Filterknopf erreichbar.
+  const controls = (
+    <>
+      <div className={`inline-flex rounded-md shadow-sm ${mobile ? 'w-full' : 'sm:ml-auto'}`} role="group" aria-label="Katalogsprache">
+        {CATALOG_LANGUAGES.map((l, i) => (
+          <button
+            key={l.id}
+            type="button"
+            aria-pressed={lang === l.id}
+            onClick={() => updateCatalogSettings({ catalogLanguage: l.id })}
+            className={`${mobile ? 'min-h-[2.75rem] flex-1' : 'py-1.5'} px-3 text-sm border border-gray-300 dark:border-gray-600 ${i > 0 ? '-ml-px' : 'rounded-l-md'} ${
+              i === CATALOG_LANGUAGES.length - 1 ? 'rounded-r-md' : ''
+            } ${
+              lang === l.id
+                ? 'bg-pokemon-blue text-white border-pokemon-blue z-10'
+                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            {l.label}
+          </button>
+        ))}
+      </div>
+      <label className={`inline-flex items-center gap-2 text-sm ${mobile ? 'order-last min-h-[2.5rem] px-1' : ''} text-gray-700 dark:text-gray-200`}>
+        <input
+          type="checkbox"
+          checked={onlyStarted}
+          onChange={(e) => setOnlyStarted(e.target.checked)}
+          className="h-4 w-4 rounded border-gray-300 text-pokemon-blue focus:ring-pokemon-blue"
+        />
+        Nur begonnene Sets
+      </label>
+      <div className={`relative ${mobile ? 'w-full' : 'sm:w-72'}`}>
+        <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Set suchen…"
+          aria-label="Set suchen"
+          className={`${inputClass} pl-10`}
+        />
+      </div>
+    </>
+  );
+  const shownSets = filtered.reduce((n, s) => n + s.sets.length, 0);
+
   return (
     <div className={mobile ? '' : 'py-6'}>
       <div className={mobile ? 'px-2' : 'max-w-7xl mx-auto px-4 sm:px-6 md:px-8'}>
@@ -102,45 +149,7 @@ const CardCatalog: React.FC = () => {
             )}
           </div>
           )}
-          <div className={`inline-flex rounded-md shadow-sm ${mobile ? 'w-full' : 'sm:ml-auto'}`} role="group" aria-label="Katalogsprache">
-            {CATALOG_LANGUAGES.map((l, i) => (
-              <button
-                key={l.id}
-                type="button"
-                aria-pressed={lang === l.id}
-                onClick={() => updateCatalogSettings({ catalogLanguage: l.id })}
-                className={`${mobile ? 'min-h-[2.75rem] flex-1' : 'py-1.5'} px-3 text-sm border border-gray-300 dark:border-gray-600 ${i > 0 ? '-ml-px' : 'rounded-l-md'} ${
-                  i === CATALOG_LANGUAGES.length - 1 ? 'rounded-r-md' : ''
-                } ${
-                  lang === l.id
-                    ? 'bg-pokemon-blue text-white border-pokemon-blue z-10'
-                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
-                }`}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-          <label className={`inline-flex items-center gap-2 text-sm ${mobile ? 'order-last min-h-[2.5rem] px-1' : ''} text-gray-700 dark:text-gray-200`}>
-            <input
-              type="checkbox"
-              checked={onlyStarted}
-              onChange={(e) => setOnlyStarted(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 text-pokemon-blue focus:ring-pokemon-blue"
-            />
-            Nur begonnene Sets
-          </label>
-          <div className={`relative ${mobile ? 'w-full' : 'sm:w-72'}`}>
-            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Set suchen…"
-              aria-label="Set suchen"
-              className={`${inputClass} pl-10`}
-            />
-          </div>
+          {controls}
         </div>
 
         {error && (
@@ -167,6 +176,15 @@ const CardCatalog: React.FC = () => {
           <p className="mt-8 text-sm text-gray-500 dark:text-gray-400">
             {onlyStarted && !query ? 'Du hast noch in keinem Set Karten markiert.' : 'Kein Set gefunden.'}
           </p>
+        )}
+
+        {mobile && (
+          <ScrollTools
+            filters={<div className="flex flex-wrap items-center gap-x-4 gap-y-3">{controls}</div>}
+            filtered={query !== '' || onlyStarted}
+            filterKey={`${query}|${onlyStarted}|${lang}`}
+            result={series ? `${shownSets} ${shownSets === 1 ? 'Set' : 'Sets'}` : undefined}
+          />
         )}
 
         {filtered.map((serie) => (

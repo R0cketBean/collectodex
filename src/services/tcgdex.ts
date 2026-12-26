@@ -447,15 +447,19 @@ export async function fetchSetList(lang: Lang): Promise<Array<{ id: string; name
  * Ein Set mit seiner Kartenliste. Für einzelne deutsche Sets führt TCGdex
  * keine Karten (z. B. „Celebrations Klassische Kollektion“); dann kommt die
  * Liste aus der englischen Fassung – IDs und Nummern sind dieselben, nur die
- * Kartennamen sind englisch.
+ * Kartennamen sind englisch. In deutschen Promo-Sets fehlen einzelne Karten
+ * (MEP: 32 von 119); auch sie kommen aus der englischen Liste dazu, sonst
+ * findet sie weder der Katalog noch der Scanner.
  */
 export async function fetchSet(setId: string, lang: Lang = 'de'): Promise<SetDetail> {
   const path = `/sets/${encodeURIComponent(setId)}`;
   const raw = await cachedJson<SetDetail>(path, lang);
   const set = localizeSet(raw, lang);
-  if (lang !== 'de' || (Array.isArray(set.cards) && set.cards.length > 0)) return { ...set, cards: set.cards ?? [] };
+  const cards = set.cards ?? [];
+  if (lang !== 'de' || (cards.length > 0 && !/promo/i.test(set.name))) return { ...set, cards };
   const english = await cachedJson<SetDetail>(path, 'en').catch(() => null);
-  return english?.cards?.length ? { ...set, cards: english.cards } : { ...set, cards: set.cards ?? [] };
+  const known = new Set(cards.map((c) => c.id));
+  return { ...set, cards: [...cards, ...(english?.cards ?? []).filter((c) => !known.has(c.id))] };
 }
 
 /** Alle Sets einer Sprache mit Kartenzahlen (eine Abfrage, pro Sitzung zwischengespeichert). */

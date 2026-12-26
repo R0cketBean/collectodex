@@ -55,8 +55,27 @@ export const localIdMatches = (localId: string, number: string | undefined) =>
 const NUMBER_TOTAL = /(?:^|[^A-Za-z0-9])([A-Z]{0,3})([0-9OoIlDSB]{1,3})\s*\/\s*([A-Z]{0,3})([0-9OoIlDSB]{2,3})(?![0-9])/;
 // Set-Code und Sprache: „SVI DE“, „MEW DE“, „SV3a DE“ – mind. zwei Buchstaben.
 const SET_CODE = /(?:^|[^A-Za-z0-9])([A-Z][A-Z0-9]{1,3}[a-z]?)\s+(DE|EN|FR|IT|ES|PT|NL)(?![A-Za-z])/;
-// Promo ohne Gesamtzahl: „SVP DE 045“.
-const PROMO = /(?:^|[^A-Za-z0-9])([A-Z]{2,4})\s+(DE|EN|FR|IT|ES|PT|NL)\s+([0-9OoIl]{1,3})(?![0-9/])/;
+// Promo ohne Gesamtzahl: „SVP DE 045“, auch mit gelesenem Promo-Stern dazwischen („SVP DE *045“).
+const PROMO = /(?:^|[^A-Za-z0-9])([A-Z]{2,4})\s+(DE|EN|FR|IT|ES|PT|NL)[^A-Za-z0-9/]+([0-9OoIl]{1,3})(?![0-9/])/;
+// Nummer einer Promo als eigene Zeile, mit gelesenem Stern dahinter: „033 :“, „147 A“.
+const LONE_NUMBER = /^([0-9OoIl]{1,3})(?:\s*[^A-Za-z0-9/]+|\s+[A-Z])?$/;
+// Promos vor Karmesin & Purpur tragen Set und Nummer in einem: „SWSH149“, „SM98“, „XY97“.
+// Davor steht manchmal das Regulierungszeichen („D SWSH050“), Ziffern werden repariert.
+const NUMBERED_PROMO = /(?:^|[^A-Za-z0-9])[A-J]?([S5]W[S5]H|SM|XY|BW|HGSS|DP)\s?([0-9OoIlDSB]{2,3})a?(?![A-Za-z0-9/])/;
+
+/** Set-Kennung der Promos, deren Nummer mit dem Kürzel der Ära beginnt. */
+const PROMO_SETS: Record<string, string | undefined> = { SWSH: 'swshp', SM: 'smp', XY: 'xyp', BW: 'bwp', HGSS: 'hgssp', DP: 'dpp' };
+
+/** Promo-Set zu einer Nummer wie „SWSH149“; `undefined` bei allen anderen Nummern. */
+export const promoSetId = (number: string | undefined): string | undefined => {
+  const prefix = /^([A-Z]+)\d/.exec(number ?? '')?.[1];
+  return prefix ? PROMO_SETS[prefix] : undefined;
+};
+
+// Die Texterkennung liest einzelne Buchstaben gern kyrillisch („ХY211“) und das V in „SVP“ als Y.
+const CYRILLIC: Record<string, string> = { Х: 'X', У: 'Y', В: 'B', М: 'M', Ѕ: 'S', Н: 'H', Р: 'P', Е: 'E' };
+const fixCodeLetters = (text: string) =>
+  text.replace(/[ХУВМЅНРЕ]/g, (c) => CYRILLIC[c]).replace(/\bSYP(?=\s+[A-Z]{2}\b)/g, 'SVP');
 
 // Stufe vor dem Namen in derselben Zeile: „PHASEz Glurak“.
 const LEADING_STAGE = /^(basis|phase\s*[12ilzj]?|stufe\s*[12])\s+/i;
@@ -68,6 +87,7 @@ const LEVEL = /\s*LV\.?\s*\d+\b.*$/i;
 const bottomLines = (lines: OcrLine[]) =>
   lines
     .filter((l) => l.y >= 0.85)
+    .map((l) => ({ ...l, text: fixCodeLetters(l.text) }))
     // Der vergrößerte Durchgang liest den kleinen Code meist besser.
     .sort((a, b) => (a.pass === b.pass ? b.confidence - a.confidence : a.pass === 'bottom' ? -1 : 1));
 
@@ -143,6 +163,16 @@ const parseLines = (lines: OcrLine[]): ScanInfo => {
 
   if (!info.number) {
     for (const line of bottom) {
+      const m = NUMBERED_PROMO.exec(line.text);
+      if (m) {
+        info.number = normalizeCardNumber(`${m[1].replace(/5/g, 'S')}${fixDigits(m[2])}`);
+        break;
+      }
+    }
+  }
+
+  if (!info.number) {
+    for (const line of bottom) {
       const m = PROMO.exec(line.text);
       if (m) {
         info.setCode ??= m[1].toUpperCase();
@@ -162,10 +192,10 @@ const parseLines = (lines: OcrLine[]): ScanInfo => {
             l.pass === codeLine.pass &&
             l.x > codeLine.x &&
             Math.abs(l.y - codeLine.y) < 0.02 &&
-            /^[0-9OoIl]{1,3}$/.test(l.text.trim())
+            LONE_NUMBER.test(l.text.trim())
         )
       : undefined;
-    if (lone) info.number = normalizeCardNumber(fixDigits(lone.text.trim()));
+    if (lone) info.number = normalizeCardNumber(fixDigits(LONE_NUMBER.exec(lone.text.trim())?.[1] ?? ''));
   }
 
   const name = pickName(lines);
@@ -238,7 +268,9 @@ export const rankCandidates = (
   const ranked = candidates.map((c) => {
     const matches: RankedCandidate['matches'] = [];
     let score = 0;
-    if (info.setCode && c.setCode && info.setCode === c.setCode.toUpperCase()) {
+    // „SWSH149“ nennt das Set schon in der Nummer.
+    const byPromoNumber = promoSetId(info.number) === c.setId && localIdMatches(c.localId, info.number);
+    if (byPromoNumber || (info.setCode && c.setCode && info.setCode === c.setCode.toUpperCase())) {
       matches.push('code');
       score += 3;
     }

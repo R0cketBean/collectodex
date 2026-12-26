@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, CheckIcon, HeartIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartSolidIcon } from '@heroicons/react/24/solid';
@@ -30,7 +30,9 @@ import {
   type CardDetail,
   type SetDetail,
 } from '../services/tcgdex';
-import PageHeader from '../mobile/PageHeader';
+import PageHeader, { useGoBack } from '../mobile/PageHeader';
+import ScrollTools from '../mobile/ScrollTools';
+import { useSwipeSideways } from '../mobile/useSwipe';
 import { isMobileApp } from '../utils/platform';
 import { inputClass, selectClass } from '../utils/formStyles';
 import { wishedVariants } from '../utils/wishlist';
@@ -204,6 +206,10 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
     return list;
   }, [set, details, query, sort, ownedFilter, checked, linked]);
 
+  // iPhone: seitlich wischen schließt das Set.
+  const page = useRef<HTMLDivElement>(null);
+  useSwipeSideways(page, useGoBack('/katalog'), mobile);
+
   if (error) {
     return (
       <div className="py-6 max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
@@ -215,8 +221,46 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
 
   const selectedDetail = selected ? details[selected.id] : undefined;
 
+  // Suche und Sortierung; am iPhone auch beim Scrollen über den Filterknopf erreichbar.
+  const filters = (
+    <div className={mobile ? 'mt-3 grid grid-cols-2 gap-2' : 'mt-6 flex flex-col sm:flex-row gap-3'}>
+      <div className={`relative ${mobile ? 'col-span-2' : 'flex-1'}`}>
+        <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Name, Nummer oder Seltenheit…"
+          aria-label="Karte suchen"
+          className={`${inputClass} pl-10`}
+        />
+      </div>
+      <select
+        value={ownedFilter}
+        onChange={(e) => setOwnedFilter(e.target.value as OwnedFilter)}
+        aria-label="Bestand filtern"
+        className={`${selectClass} sm:w-auto`}
+      >
+        <option value="all">Alle Karten</option>
+        <option value="owned">Vorhanden</option>
+        <option value="missing">Fehlt mir</option>
+      </select>
+      <select
+        value={sort}
+        onChange={(e) => setSort(e.target.value as SortKey)}
+        aria-label="Sortierung"
+        className={`${selectClass} sm:w-auto`}
+      >
+        <option value="number">Nach Nummer</option>
+        <option value="price-desc">Teuerste zuerst</option>
+        <option value="price-asc">Günstigste zuerst</option>
+        <option value="name">Nach Name</option>
+      </select>
+    </div>
+  );
+
   return (
-    <div className={mobile ? '' : 'py-6'}>
+    <div ref={page} className={mobile ? '' : 'py-6'}>
       <div className={mobile ? 'px-2' : 'max-w-7xl mx-auto px-4 sm:px-6 md:px-8'}>
         {mobile ? (
           <PageHeader
@@ -391,41 +435,15 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
           </div>
         )}
 
-        {/* Suche & Sortierung */}
-        <div className={mobile ? 'mt-3 grid grid-cols-2 gap-2' : 'mt-6 flex flex-col sm:flex-row gap-3'}>
-          <div className={`relative ${mobile ? 'col-span-2' : 'flex-1'}`}>
-            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Name, Nummer oder Seltenheit…"
-              aria-label="Karte suchen"
-              className={`${inputClass} pl-10`}
-            />
-          </div>
-          <select
-            value={ownedFilter}
-            onChange={(e) => setOwnedFilter(e.target.value as OwnedFilter)}
-            aria-label="Bestand filtern"
-            className={`${selectClass} sm:w-auto`}
-          >
-            <option value="all">Alle Karten</option>
-            <option value="owned">Vorhanden</option>
-            <option value="missing">Fehlt mir</option>
-          </select>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            aria-label="Sortierung"
-            className={`${selectClass} sm:w-auto`}
-          >
-            <option value="number">Nach Nummer</option>
-            <option value="price-desc">Teuerste zuerst</option>
-            <option value="price-asc">Günstigste zuerst</option>
-            <option value="name">Nach Name</option>
-          </select>
-        </div>
+        {filters}
+        {mobile && (
+          <ScrollTools
+            filters={filters}
+            filtered={query !== '' || ownedFilter !== 'all'}
+            filterKey={`${query}|${ownedFilter}|${sort}`}
+            result={`${visibleCards.length} ${visibleCards.length === 1 ? 'Karte' : 'Karten'}`}
+          />
+        )}
 
         {/* Kartenraster */}
         <div className={`mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 ${mobile ? 'gap-2' : 'gap-4'}`}>
@@ -502,7 +520,7 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
                 <div className="p-2">
                   <div className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
                     {card.localId}
-                    {set && /^\d+$/.test(card.localId) && `/${String(set.cardCount.official).padStart(card.localId.length, '0')}`}
+                    {set && set.cardCount.official > 0 && /^\d+$/.test(card.localId) && `/${String(set.cardCount.official).padStart(card.localId.length, '0')}`}
                   </div>
                   <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{card.name}</div>
                   <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2">

@@ -38,17 +38,23 @@ interface PageHeaderProps {
   actions?: React.ReactNode;
 }
 
-const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, back, actions }) => {
-  const slot = useContext(HeaderSlot);
+/** Eine Ebene zurück: im Verlauf, ohne Verlauf (Start auf der Unterseite) zu `back`. */
+export const useGoBack = (back: string) => {
   const navigate = useNavigate();
   const { key } = useLocation();
+  return () => (key === 'default' ? navigate(back, { replace: true }) : navigate(-1));
+};
+
+const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, back, actions }) => {
+  const slot = useContext(HeaderSlot);
+  const goBack = useGoBack(back ?? '/');
   const content = (
     <>
       {back && (
         <button
           type="button"
           aria-label="Zurück"
-          onClick={() => (key === 'default' ? navigate(back, { replace: true }) : navigate(-1))}
+          onClick={goBack}
           className={headerButtonClass}
         >
           <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />

@@ -17,6 +17,7 @@ import {
   VIEW_DUPLICATES,
 } from './collectionRows';
 import PageHeader, { headerButtonClass } from './PageHeader';
+import ScrollTools from './ScrollTools';
 import { Chips, ItemRow, panelClass, Profit, rowListClass } from './ui';
 import { useCollectionRows } from './useCollectionRows';
 import { useItemEditor } from './useItemEditor';
@@ -77,6 +78,43 @@ const Collection: React.FC = () => {
   const cost = shown.reduce((n, r) => n + r.value - r.profit, 0);
   const category = visible.find((c) => c.id === view);
 
+  // Auch beim Scrollen über den Filterknopf erreichbar.
+  const filters = (
+    <>
+      <div>
+        <Chips label="Ansicht" value={view} options={views} onChange={(id) => set('ansicht', id)} />
+      </div>
+
+      <div className="relative mt-2">
+        <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Name, Set, Sprache …"
+          aria-label="Sammlung durchsuchen"
+          className={`${inputClass} h-11 pl-10`}
+        />
+      </div>
+
+      <div className="mt-2 flex items-center gap-1" role="group" aria-label="Sortieren nach">
+        {COLLECTION_SORTS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            aria-pressed={sort === s.id}
+            onClick={() => set('sort', s.id)}
+            className={`min-h-[2.5rem] flex-1 rounded-lg text-sm font-medium ${
+              sort === s.id ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
   return (
     <div className="px-2">
       <PageHeader
@@ -128,37 +166,13 @@ const Collection: React.FC = () => {
         }
       />
 
-      <div>
-        <Chips label="Ansicht" value={view} options={views} onChange={(id) => set('ansicht', id)} />
-      </div>
-
-      <div className="relative mt-2">
-        <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Name, Set, Sprache …"
-          aria-label="Sammlung durchsuchen"
-          className={`${inputClass} h-11 pl-10`}
-        />
-      </div>
-
-      <div className="mt-2 flex items-center gap-1" role="group" aria-label="Sortieren nach">
-        {COLLECTION_SORTS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-pressed={sort === s.id}
-            onClick={() => set('sort', s.id)}
-            className={`min-h-[2.5rem] flex-1 rounded-lg text-sm font-medium ${
-              sort === s.id ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+      {filters}
+      <ScrollTools
+        filters={filters}
+        filtered={query !== '' || view !== VIEW_ALL}
+        filterKey={`${search}|${view}|${sort}`}
+        result={`${formatInteger(shown.length)} ${shown.length === 1 ? 'Eintrag' : 'Einträge'}`}
+      />
 
       {shown.length > 0 && (
         <p className="mb-2 mt-2 flex flex-wrap justify-between gap-x-3 px-1 text-sm tabular-nums text-gray-600 dark:text-gray-300">

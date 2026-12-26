@@ -2,7 +2,7 @@
 // deutschen TCGdex-Katalog.
 //
 // Reihenfolge der Hinweise:
-// 1. Set-Code („SVI“) → genau ein Set.
+// 1. Set-Code („SVI“) oder Promo-Nummer („SWSH149“) → genau ein Set.
 // 2. Gedruckte Gesamtzahl („/198“) → alle Sets mit dieser offiziellen Kartenzahl.
 // 3. Nichts davon lesbar → Suche über den Kartennamen.
 // In den gefundenen Sets zählt die Karte mit der gelesenen Nummer; der Name
@@ -29,6 +29,7 @@ import {
   isConfident,
   localIdMatches,
   nameSimilarity,
+  promoSetId,
   rankCandidates,
   type RankedCandidate,
   type ScanCandidate,
@@ -162,7 +163,9 @@ export async function findScanCandidates(
   let onlyPictured = false;
   const setIds = new Set<string>();
 
-  if (info.setCode) {
+  const promoSet = promoSetId(info.number);
+  if (promoSet) setIds.add(promoSet);
+  else if (info.setCode) {
     // Das Regulierungszeichen davor („H TWM“) wird manchmal mitgelesen: „HTWM“.
     const codes = info.setCode.length >= 4 ? [info.setCode, info.setCode.slice(1)] : [info.setCode];
     for (const code of codes) {
