@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [v6small, v6small-wasm, v6tiny, v5mobile, winrt, tesseract, mac]
+        engine: [v6small, v6small-wasm, v6tiny, v5mobile, winrt, tesseract]
         shard: ['0/3', '1/3', '2/3']
     runs-on: ${{ matrix.engine == 'mac' && 'macos-15' || 'windows-latest' }}
     timeout-minutes: 20
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - run: npm ci --no-audit --no-fund & node models.mjs & wait
-      - run: node images.mjs ${{ matrix.shard }} && cat data/*.jpg | shasum
+      - run: node images.mjs ${{ matrix.shard }} && cat data/*.jpg | openssl sha1
       - if: matrix.engine == 'mac'
         run: node ../../scripts/build-card-ocr.mjs
       - if: matrix.engine == 'winrt'
