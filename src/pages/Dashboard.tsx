@@ -14,8 +14,10 @@ import {
 import { colorClassForCategory } from '../utils/categoryVisuals';
 import GettingStarted from '../components/dashboard/GettingStarted';
 import EmptyState from '../components/common/EmptyState';
+import Thumbnail from '../components/common/Thumbnail';
 import { primaryButtonClass } from '../utils/formStyles';
 import { firstEntryHref } from '../utils/onboarding';
+import { getPrimaryImage } from '../utils/itemImages';
 import { historyPoints, historySince } from '../utils/valueHistory';
 
 // recharts (~1 MB) wird verzögert geladen, damit es nicht im Start-Bundle
@@ -277,15 +279,27 @@ const Dashboard: React.FC = () => {
                     ? colorClassForCategory(category)
                     : 'bg-gray-500';
                   
+                  // Bild des Eintrags; ohne Bild steht hier das Zeichen der Kategorie.
+                  const image = getPrimaryImage(item.images);
+                  const categoryBadge = (
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-full ${colorClass}`}>
+                      {renderIcon(category?.icon)}
+                    </div>
+                  );
+
                   return (
                     <li key={item.id}>
                       <Link 
                         to={`/category/${item.categoryId}?highlight=${item.id}`} 
                         className="block hover:bg-gray-50 dark:hover:bg-gray-700"
                       >
-                        <div className="px-4 py-4 sm:px-6 flex items-center">
-                          <div className={`flex-shrink-0 h-10 w-10 rounded-full ${colorClass} flex items-center justify-center`}>
-                            {renderIcon(category?.icon)}
+                        <div className="px-4 py-3 sm:px-6 flex items-center">
+                          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center">
+                            {image ? (
+                              <Thumbnail image={image} alt="" className="h-full w-full rounded object-contain" fallback={categoryBadge} />
+                            ) : (
+                              categoryBadge
+                            )}
                           </div>
                           <div className="ml-4 flex-1 min-w-0">
                             <div className="flex items-center justify-between">
