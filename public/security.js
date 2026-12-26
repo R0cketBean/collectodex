@@ -51,13 +51,15 @@ const isAppUrl = (value, appUrl) => {
   return url.origin === own.origin;
 };
 
+const CAMERA_PLATFORMS = Object.freeze(['darwin', 'win32']);
+
 /**
- * Kamera für den Kartenscanner (#169): nur auf dem Mac, nur für die App selbst
- * und nur Video – Mikrofon, Bildschirmfreigabe und alles andere bleiben gesperrt.
+ * Kamera für den Kartenscanner (#169): nur auf Mac und Windows, wo es den
+ * Scanner gibt, nur für die App selbst und nur Video – Mikrofon, Bildschirmfreigabe und alles andere bleiben gesperrt.
  * `details` ist das Objekt aus Electrons setPermissionRequestHandler.
  */
 const isCameraRequest = ({ permission, details, appUrl, platform = process.platform }) => {
-  if (platform !== 'darwin' || permission !== 'media') return false;
+  if (!CAMERA_PLATFORMS.includes(platform) || permission !== 'media') return false;
   const types = Array.isArray(details?.mediaTypes) ? details.mediaTypes : [];
   if (types.length === 0 || types.some((t) => t !== 'video')) return false;
   return isAppUrl(details?.requestingUrl, appUrl);
@@ -65,7 +67,7 @@ const isCameraRequest = ({ permission, details, appUrl, platform = process.platf
 
 /** Abfrage ohne Anfrage (z. B. für Gerätenamen): dieselben Regeln, ohne Medientypen. */
 const isCameraCheck = ({ permission, requestingOrigin, details, appUrl, platform = process.platform }) => {
-  if (platform !== 'darwin' || permission !== 'media') return false;
+  if (!CAMERA_PLATFORMS.includes(platform) || permission !== 'media') return false;
   if (details?.mediaType && details.mediaType !== 'video') return false;
   return isAppUrl(details?.requestingUrl || requestingOrigin, appUrl);
 };

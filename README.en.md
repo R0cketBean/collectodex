@@ -37,7 +37,7 @@ cloud.
 - 📦 **Flexible categories** – sealed, graded, singles, or your own categories with freely defined attributes.
 - 🃏 **Card catalogue** – browse sets in German, English and Japanese, tick off the cards you own and add them to your collection with their image.
 - 💖 **Wishlist** – mark cards in the catalogue with the heart, optionally with a target price; once the 30-day average drops below it, the card moves to the top.
-- 📷 **Card scanner** (Mac) – hold a card up to the camera (your iPhone works as a camera too) or drop in a photo; macOS text recognition reads the set code, number and name and finds the card in the catalogue. The images never leave your computer.
+- 📷 **Card scanner** (Mac and Windows) – hold a card up to the camera (on a Mac, your iPhone works as a camera too) or drop in a photo; on-device text recognition reads the set code, number and name and finds the card in the catalogue. The images never leave your computer.
 - 💶 **Price check** – compare your own values with the catalogue price and see which prices are due for an update.
 - 📊 **Dashboard** – total value, profit/loss, value distribution and value trend at a glance.
 - 📈 **Statistics** – return per item, holding period, biggest losses and value history per category.
@@ -124,6 +124,7 @@ the [release workflow](.github/workflows/release.yml) when a `v*` tag is pushed.
 | `src/pages/` | Dashboard, collection lists, card catalogue, price check, statistics, category management, import/export, settings. |
 | `src/services/StorageService.ts` | Persistence abstraction (Electron store ↔ `localStorage` fallback). |
 | `native/card-ocr/` | Swift helper for the card scanner (Apple Vision); built with `npm run build:native`. |
+| `native/win-ocr/` | Text recognition for the card scanner on Windows (PaddleOCR via ONNX Runtime); assembled with `npm run build:win-ocr`. |
 | `src/services/limitless.ts` | Tournament decklists for the meta hint while sorting. |
 | `src/services/tcgdex.ts` | Card catalogue and catalogue prices via the TCGdex API. |
 | `public/electron.js`, `public/preload.js` | Electron main process and preload. |
@@ -131,6 +132,7 @@ the [release workflow](.github/workflows/release.yml) when a `v*` tag is pushed.
 | `public/imageStore.js` | Image storage as files, thumbnails, clean-up of orphaned files. |
 | `public/errorLog.js` | Error log of main process and window. |
 | `scripts/smoke-test.mjs` | Smoke test of the packaged app (runs in CI and before every release). |
+| `scripts/scan-test.mjs` | Checks the card scanner of the packaged app on Mac and Windows (runs in CI). |
 
 Stack: **React 19 · TypeScript · Tailwind CSS · Vite · Electron · Recharts**.
 

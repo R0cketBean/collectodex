@@ -37,7 +37,7 @@ Rechner; nichts wird in eine Cloud hochgeladen.
 - 📦 **Flexible Kategorien** – Sealed, Gegradet, Einzelkarten oder eigene Kategorien mit frei definierbaren Attributen.
 - 🃏 **Kartenkatalog** – Sets auf Deutsch, Englisch und Japanisch durchblättern, vorhandene Karten abhaken und mit Bild in die Sammlung übernehmen.
 - 💖 **Wunschliste** – Karten im Katalog mit dem Herz merken, auf Wunsch mit Zielpreis; liegt der 30-Tage-Schnitt darunter, rückt die Karte nach oben.
-- 📷 **Kartenscanner** (Mac) – Karte vor die Kamera halten (gern das iPhone als Kamera) oder ein Foto ablegen; die Texterkennung von macOS liest Set-Code, Nummer und Namen und findet die Karte im Katalog. Die Bilder bleiben auf dem Rechner.
+- 📷 **Kartenscanner** (Mac und Windows) – Karte vor die Kamera halten (am Mac gern das iPhone als Kamera) oder ein Foto ablegen; die Texterkennung liest Set-Code, Nummer und Namen und findet die Karte im Katalog. Die Bilder bleiben auf dem Rechner.
 - 💶 **Preis-Check** – eigene Werte mit dem Katalogpreis vergleichen und sehen, welche Preise fällig sind.
 - 📊 **Dashboard** – Gesamtwert, Gewinn/Verlust, Wertverteilung und Wertentwicklung auf einen Blick.
 - 📈 **Statistik** – Rendite je Eintrag, Haltedauer, größte Verluste und Wertverlauf pro Kategorie.
@@ -125,6 +125,7 @@ Die Artefakte landen unter `dist/`. Signierte Release-Builds erzeugt der
 | `src/pages/` | Dashboard, Sammlungslisten, Kartenkatalog, Preis-Check, Statistik, Kategorieverwaltung, Import/Export, Einstellungen. |
 | `src/services/StorageService.ts` | Persistenz-Abstraktion (Electron-Store ↔ `localStorage`-Fallback). |
 | `native/card-ocr/` | Swift-Hilfsprogramm des Kartenscanners (Apple Vision); gebaut mit `npm run build:native`. |
+| `native/win-ocr/` | Texterkennung des Kartenscanners unter Windows (PaddleOCR über ONNX Runtime); zusammengestellt mit `npm run build:win-ocr`. |
 | `src/services/limitless.ts` | Turnier-Decklisten für den Meta-Hinweis beim Sichten. |
 | `src/services/tcgdex.ts` | Kartenkatalog und Katalogpreise über die TCGdex-API. |
 | `public/electron.js`, `public/preload.js` | Electron-Hauptprozess und Preload. |
@@ -132,6 +133,7 @@ Die Artefakte landen unter `dist/`. Signierte Release-Builds erzeugt der
 | `public/imageStore.js` | Bildablage als Dateien, Vorschaubilder, Aufräumen verwaister Dateien. |
 | `public/errorLog.js` | Fehlerprotokoll von Hauptprozess und Fenster. |
 | `scripts/smoke-test.mjs` | Starttest der gepackten App (läuft in der CI und vor jedem Release). |
+| `scripts/scan-test.mjs` | Prüft den Kartenscanner der gepackten App auf Mac und Windows (läuft in der CI). |
 
 Stack: **React 19 · TypeScript · Tailwind CSS · Vite · Electron · Recharts**.
 

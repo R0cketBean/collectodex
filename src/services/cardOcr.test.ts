@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
@@ -11,17 +12,88 @@ const cardOcr = require('../../public/cardOcr.js');
 
 describe('binaryPath', () => {
   it('liegt in der gepackten App unter Resources/bin, sonst unter native/bin', () => {
-    expect(cardOcr.binaryPath({ isPackaged: true, resourcesPath: '/App/Contents/Resources', appRoot: '/x' })).toBe(
+    expect(cardOcr.binaryPath({ isPackaged: true, resourcesPath: '/App/Contents/Resources', appRoot: '/x', platform: 'darwin' })).toBe(
       path.join('/App/Contents/Resources', 'bin', 'card-ocr')
     );
-    expect(cardOcr.binaryPath({ isPackaged: false, resourcesPath: '/r', appRoot: '/projekt' })).toBe(
+    expect(cardOcr.binaryPath({ isPackaged: false, resourcesPath: '/r', appRoot: '/projekt', platform: 'darwin' })).toBe(
       path.join('/projekt', 'native', 'bin', 'card-ocr')
     );
   });
 
-  it('gibt es nur auf macOS', () => {
-    expect(cardOcr.isAvailable(__filename, 'win32')).toBe(false);
+  it('nimmt unter Windows das eigene Programm', () => {
+    expect(cardOcr.binaryPath({ isPackaged: true, resourcesPath: '/App/resources', appRoot: '/x', platform: 'win32' })).toBe(
+      path.join('/App/resources', 'bin', 'win-ocr', 'main.js')
+    );
+  });
+
+  it('gibt es nur auf Mac und Windows', () => {
+    expect(cardOcr.isAvailable(__filename, 'darwin')).toBe(true);
+    expect(cardOcr.isAvailable(__filename, 'win32')).toBe(true);
+    expect(cardOcr.isAvailable(__filename, 'linux')).toBe(false);
     expect(cardOcr.isAvailable('/gibt/es/nicht', 'darwin')).toBe(false);
+    expect(cardOcr.isAvailable('/gibt/es/nicht', 'win32')).toBe(false);
+    const linux = cardOcr.binaryPath({ isPackaged: true, resourcesPath: '/r', appRoot: '/x', platform: 'linux' });
+    expect(linux).toBeNull();
+    expect(cardOcr.isAvailable(linux, 'linux')).toBe(false);
+  });
+});
+
+describe('workerOptions', () => {
+  it('startet auf dem Mac das Programm selbst', () => {
+    expect(cardOcr.workerOptions('/bin/card-ocr', 'darwin')).toEqual({});
+  });
+
+  it('lässt unter Windows Electron das Skript als reines Node ausführen', () => {
+    const { command, args, env } = cardOcr.workerOptions('C:/r/main.js', 'win32', 'C:/CollectODex.exe');
+    expect(command).toBe('C:/CollectODex.exe');
+    expect(args).toEqual(['C:/r/main.js', '--serve']);
+    expect(env.ELECTRON_RUN_AS_NODE).toBe('1');
+  });
+});
+
+describe('recognizePixels (Windows)', () => {
+  /** Nachgebautes nativeImage: merkt sich nur die Größe. */
+  const fakeImages = (width: number, height: number) => {
+    const image = (w: number, h: number): object => ({
+      isEmpty: () => w === 0,
+      getSize: () => ({ width: w, height: h }),
+      resize: (to: { width?: number; height?: number }) => {
+        const k = to.width ? to.width / w : (to.height ?? h) / h;
+        return image(Math.round(w * k), Math.round(h * k));
+      },
+      toBitmap: () => Buffer.alloc(w * h * 4, 7),
+      toJPEG: () => Buffer.from('jpeg'),
+    });
+    return { createFromBuffer: () => image(width, height), createFromBitmap: (_: Buffer, s: { width: number; height: number }) => image(s.width, s.height) };
+  };
+  const photo = 'data:image/jpeg;base64,YQ==';
+
+  it('übergibt rohe Pixel mit ihrer Größe, liefert die Vorschau und räumt auf', async () => {
+    let folder = '';
+    const run = vi.fn(async (file: string, preview: string, _lang: unknown, size: { width: number; height: number }) => {
+      folder = path.dirname(file);
+      expect(fs.readFileSync(file).length).toBe(size.width * size.height * 4);
+      fs.writeFileSync(preview, Buffer.alloc(2 * 3 * 4));
+      return { width: 9, height: 9, cardDetected: true, turn: 2, lines: [{ text: 'Glumanda' }], previewWidth: 2, previewHeight: 3 };
+    });
+    const out = await cardOcr.recognizePixels(run, photo, 'ja', fakeImages(30, 40));
+    expect(run.mock.calls[0].slice(2)).toEqual(['ja', { width: 30, height: 40 }]);
+    expect(out).toMatchObject({ cardDetected: true, turn: 2, preview: `data:image/jpeg;base64,${Buffer.from('jpeg').toString('base64')}` });
+    expect(out).not.toHaveProperty('previewWidth');
+    expect(fs.existsSync(folder)).toBe(false);
+  });
+
+  it('verkleinert sehr große Fotos', async () => {
+    const run = vi.fn(async () => ({ lines: [] }));
+    const out = await cardOcr.recognizePixels(run, photo, 'de', fakeImages(6000, 100));
+    expect((run.mock.calls[0] as unknown[])[3]).toEqual({ width: 3000, height: 50 });
+    expect(out.preview).toBeNull();
+  });
+
+  it('meldet ein Format, das Electron nicht öffnen kann', async () => {
+    const run = vi.fn();
+    await expect(cardOcr.recognizePixels(run, photo, 'de', fakeImages(0, 0))).rejects.toThrow(/JPEG oder PNG/);
+    expect(run).not.toHaveBeenCalled();
   });
 });
 

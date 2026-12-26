@@ -1,0 +1,14 @@
+{
+  "name": "collectodex-win-ocr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Texterkennung des Kartenscanners unter Windows; gebaut mit scripts/build-win-ocr.mjs.",
+  "main": "main.js",
+  "dependencies": {
+    "@techstark/opencv-js": "4.12.0-release.1",
+    "onnxruntime-node": "1.31.1"
+  },
+  "devDependencies": {
+    "js-yaml": "^4.1.0"
+  }
+}

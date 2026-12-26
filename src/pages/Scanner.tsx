@@ -22,14 +22,15 @@ import type { CatalogLang, CatalogVariant } from '../types/models';
 import { isConfident, parseScan, type RankedCandidate, type ScanInfo } from '../utils/cardScan';
 import { buildCardmarketFilter } from '../utils/catalogSettings';
 import PageHeader from '../mobile/PageHeader';
-import { isMobileApp } from '../utils/platform';
+import { isMac, isMobileApp, isWindows } from '../utils/platform';
+import { toReadablePhoto } from '../utils/scanPhoto';
 import { PURPOSE_KEY } from '../utils/scanPurpose';
 import { openExternal } from '../utils/openExternal';
 import { shrinkDataUrl } from '../utils/imageStorage';
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonSmallClass } from '../utils/formStyles';
 
-// Kartenscanner (#168): Foto einer Karte ablegen, die Texterkennung (Apple
-// Vision, auf dem Mac) liest Set-Code, Nummer und Namen, der Katalog liefert
+// Kartenscanner (#168): Foto einer Karte ablegen, die Texterkennung (Mac:
+// Apple Vision, Windows: PaddleOCR) liest Set-Code, Nummer und Namen, der Katalog liefert
 // passende Karten. Ein Klick öffnet die Karte im Scanner selbst; hinzugefügt
 // wird dort wie im Katalog, mit Variante und Kategorie.
 // Live-Kamera (#169): statt eines Fotos das Kamerabild, z. B. vom iPhone.
@@ -111,6 +112,9 @@ const SLOW_READ_MS = 4000;
 const STACK_PHOTO_EDGE = 480;
 
 const ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,image/webp,image/tiff,.heic,.heif';
+
+// Windows öffnet kein HEIC und kein TIFF.
+const ACCEPT_WINDOWS = 'image/jpeg,image/png,image/webp';
 
 const readAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -448,8 +452,12 @@ const Scanner: React.FC = () => {
   const scanFile = useCallback(
     async (file: File) => {
       try {
-        await scanDataUrl(withImageType(await readAsDataUrl(file), file.name));
+        const photo = withImageType(await readAsDataUrl(file), file.name);
+        await scanDataUrl(isWindows() ? await toReadablePhoto(photo) : photo);
       } catch (e) {
+        // Den Treffer der vorigen Karte nicht neben der Fehlermeldung stehen lassen.
+        setResults([]);
+        setPreview(null);
         setError(e instanceof Error ? e.message : String(e));
         setPhase('error');
       }
@@ -602,14 +610,14 @@ const Scanner: React.FC = () => {
         {/* Auf dem iPhone zählt der Platz für Kamerabild und Ergebnis. */}
         {!isMobileApp() && (
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Scanne eine Karte mit der Kamera – am besten mit dem iPhone – oder lege ein Foto ab. Gelesen werden
-            Kartennummer, Set und Name; die Bilder bleiben auf deinem Mac.
+            Scanne eine Karte mit der Kamera{isMac() ? ' – am besten mit dem iPhone –' : ''} oder lege ein Foto ab. Gelesen werden
+            Kartennummer, Set und Name; die Bilder bleiben auf deinem Rechner.
           </p>
         )}
 
         {available === false && (
           <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
-            Der Kartenscanner nutzt die Texterkennung von macOS und steht deshalb nur in der Mac-App zur Verfügung.
+            Der Kartenscanner steht nur in der App für Mac und Windows zur Verfügung.
           </div>
         )}
 
@@ -757,7 +765,7 @@ const Scanner: React.FC = () => {
                       <p className="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">
                         {isMobileApp() ? 'Foto auswählen' : 'Foto hier ablegen'}
                       </p>
-                      {!isMobileApp() && <p className="mt-1 text-xs">oder klicken zum Auswählen (JPEG, PNG, HEIC)</p>}
+                      {!isMobileApp() && <p className="mt-1 text-xs">oder klicken zum Auswählen (JPEG, PNG, {isWindows() ? 'WebP' : 'HEIC'})</p>}
                     </div>
                   )}
                   {busy && (
@@ -770,7 +778,7 @@ const Scanner: React.FC = () => {
                 <input
                   ref={fileInput}
                   type="file"
-                  accept={ACCEPT}
+                  accept={isWindows() ? ACCEPT_WINDOWS : ACCEPT}
                   className="hidden"
                   onChange={(e) => {
                     onFiles(e.target.files);

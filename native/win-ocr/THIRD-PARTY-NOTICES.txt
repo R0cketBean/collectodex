@@ -1,0 +1,41 @@
+CollectODex – Kartenscanner für Windows: verwendete Software Dritter
+
+1. PaddleOCR, Modelle PP-OCRv6_small_det und PP-OCRv6_small_rec
+   Copyright (c) PaddlePaddle Authors. Apache License 2.0
+   https://github.com/PaddlePaddle/PaddleOCR
+   https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx
+   https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx
+   Die Modelle sind unverändert; Einstellungen und Zeichenliste stehen
+   umgewandelt in models/config.json.
+
+2. OpenCV (OpenCV.js, Paket @techstark/opencv-js)
+   Copyright (c) OpenCV contributors, TechStark. Apache License 2.0
+   https://opencv.org – https://github.com/TechStark/opencv-js
+
+3. ONNX Runtime (Pakete onnxruntime-node und onnxruntime-common)
+   Copyright (c) Microsoft Corporation. MIT License
+   https://github.com/microsoft/onnxruntime
+   Hinweise zu den darin enthaltenen Bibliotheken:
+   https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt
+
+Der Text der Apache License 2.0 liegt in LICENSE-APACHE-2.0.txt.
+
+--- MIT License (ONNX Runtime) ---
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
