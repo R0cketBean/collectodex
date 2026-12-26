@@ -47,3 +47,12 @@ export const normalizeLinkUrl = (url: string): string => {
   }
   return trimmed;
 };
+
+/** Gehört die Adresse zu Cardmarket? */
+export const isCardmarketUrl = (url: string): boolean => {
+  try {
+    return /(^|\.)cardmarket\.com$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};

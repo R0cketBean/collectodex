@@ -66,6 +66,21 @@ describe('Sammlung am iPhone', () => {
     expect(data.notify).toHaveBeenCalledWith('„Glurak“ gelöscht', expect.objectContaining({ undo: expect.any(Function) }));
   });
 
+  it('führt vom Eintrag zur hinterlegten Cardmarket-Seite, ohne Link zur Suche', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const url = 'https://www.cardmarket.com/de/Pokemon/Products?idProduct=1&language=3';
+    data.items = [{ ...entry('a', 'singles', 'Tannza', 2), links: { product: url } }, entry('b', 'singles', 'Glurak', 40)];
+    show(<Collection />);
+    fireEvent.click(screen.getByText('Tannza'));
+    fireEvent.click(screen.getByRole('button', { name: 'Auf Cardmarket öffnen' }));
+    expect(open.mock.calls[0][0]).toBe(url);
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    fireEvent.click(screen.getByText('Glurak'));
+    fireEvent.click(screen.getByRole('button', { name: 'Auf Cardmarket suchen' }));
+    expect(open.mock.calls[1][0]).toContain('searchString=Glurak');
+    open.mockRestore();
+  });
+
   it('Sprung aus Suche oder Katalog landet in der Sammlung und öffnet den Eintrag', () => {
     show(
       <Routes>

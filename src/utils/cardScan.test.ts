@@ -6,6 +6,7 @@ import {
   nameSimilarity,
   normalizeCardNumber,
   parseScan,
+  promoSetId,
   rankCandidates,
   type ScanCandidate,
 } from './cardScan';
@@ -100,6 +101,32 @@ describe('parseScan', () => {
   it('entfernt die Stufe vor dem Namen und findet den Namen auch etwas tiefer', () => {
     expect(parseScan([line('PHASEz Glurak', 0.1, { x: 0.06 }), line('KP 170', 0.1, { x: 0.7 })]).name).toBe('Glurak');
     expect(parseScan([line('PHASEJ', 0.12, { x: 0.12, h: 0.02 }), line('Stahlos', 0.13, { x: 0.24 })]).name).toBe('Stahlos');
+  });
+
+  it.each([
+    ['SWSH149', 'SWSH149'],
+    ['D SWSHO50', 'SWSH50'],
+    ['T07 D SWSHO50', 'SWSH50'],
+    ['5WSH108', 'SWSH108'],
+    ['SM98', 'SM98'],
+    ['SM01', 'SM1'],
+    ['ХY211', 'XY211'],
+    ['BW28', 'BW28'],
+  ])('liest die Promo-Nummer „%s“', (text, number) => {
+    expect(parseScan([bottom(text)])).toMatchObject({ number });
+  });
+
+  it('hält keine anderen Angaben für eine Promo-Nummer', () => {
+    expect(parseScan([bottom('©2016 Pokémon'), bottom('LP. 1201 DP-Regel')]).number).toBeUndefined();
+    expect(parseScan([bottom('SVI DE'), bottom('123/198')])).toMatchObject({ setCode: 'SVI', number: '123' });
+    expect(promoSetId('TG5')).toBeUndefined();
+    expect(promoSetId('SWSH149')).toBe('swshp');
+  });
+
+  it('liest „SYP“ als SVP und Nummern mit Promo-Stern', () => {
+    expect(parseScan([bottom('SVP DE *045')])).toMatchObject({ setCode: 'SVP', number: '45' });
+    const at = (text: string, x: number) => ({ ...bottom(text), x });
+    expect(parseScan([at('SYP EN', 0.05), at('033 :', 0.15)])).toMatchObject({ setCode: 'SVP', number: '33' });
   });
 
   it('liest eine Promo-Nummer, die als eigene Zeile neben dem Code steht', () => {

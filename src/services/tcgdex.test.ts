@@ -148,6 +148,18 @@ describe('fetchSet', () => {
     fetchMock.mockRestore();
   });
 
+  it('ergänzt Promos, die in der deutschen Liste fehlen, aus der englischen', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      respond(
+        String(input).includes('/de/')
+          ? { id: 'promo1', name: 'MEP Black Star Promos', cards: [{ id: 'promo1-001', localId: '001', name: 'Meganie' }] }
+          : { id: 'promo1', name: 'MEP Black Star Promos', cards: [{ id: 'promo1-001', localId: '001', name: 'Meganium' }, { id: 'promo1-005', localId: '005', name: 'Pikachu' }] }
+      )
+    );
+    expect((await fetchSet('promo1')).cards.map((c) => c.name)).toEqual(['Meganie', 'Pikachu']);
+    fetchMock.mockRestore();
+  });
+
   it('fragt die englische Fassung nicht an, wenn deutsche Karten vorliegen', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       respond({ id: 'voll1', name: 'Set', cards: [{ id: 'voll1-1', localId: '1', name: 'Glurak' }] })

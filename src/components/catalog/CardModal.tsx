@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckIcon, HeartIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as HeartSolidIcon } from '@heroicons/react/24/solid';
@@ -16,6 +16,8 @@ import {
 } from '../../services/tcgdex';
 import { primaryButtonSmallClass, selectClass } from '../../utils/formStyles';
 import Overlay from '../common/Overlay';
+import { useSwipeDownToClose } from '../../mobile/useSwipe';
+import { isMobileApp } from '../../utils/platform';
 
 // Detailansicht einer Katalogkarte: Bild, Cardmarket-Preise, Bestand und
 // „In Sammlung übernehmen“. Genutzt im Kartenkatalog und im Kartenscanner.
@@ -72,11 +74,16 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
   const variantLabel = (v: CatalogVariant) => (v === 'reverse' ? 'Reverse Holo' : hasReverse ? 'Normal' : 'Vorhanden');
   const categoryName = (item: CollectionItem) =>
     categories.find((c) => c.id === item.categoryId)?.name ?? 'Sammlung';
+  // iPhone: Karte nach unten wegwischen.
+  const mobile = isMobileApp();
+  const panel = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  useSwipeDownToClose(panel, onClose, { enabled: mobile, scroller });
   return (
     <Overlay>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={card.name}>
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-xl">
+      <div ref={panel} className="relative flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-xl">
         <button
           onClick={onClose}
           aria-label="Schließen"
@@ -84,8 +91,9 @@ const CardModal: React.FC<CardModalProps> = ({ card, detail, englishImage, photo
         >
           <XMarkIcon className="h-6 w-6" />
         </button>
+        {mobile && <div className="absolute left-1/2 top-2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-gray-300 dark:bg-gray-600" aria-hidden="true" />}
         {/* Nur der Inhalt scrollt, damit das Kreuz immer erreichbar bleibt. */}
-        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain p-6 md:flex-row">
+        <div ref={scroller} className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain p-6 md:flex-row">
           <div className="relative mx-auto w-3/5 flex-shrink-0 md:mx-0 md:w-1/2">
             <FallbackImage
               sources={catalogCardImageSources(lang, card, setId, 'high', englishImage)}

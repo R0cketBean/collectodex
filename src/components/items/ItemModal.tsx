@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import { PlusIcon, CameraIcon, LinkIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ArrowTopRightOnSquareIcon, PlusIcon, CameraIcon, LinkIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useItemsData, useCollectionActions } from '../../context/CollectionContext';
 import { CollectionItem, AttributeDefinition, AttributeDataType } from '../../types/models';
 import { logger } from '../../utils/logger';
@@ -9,7 +9,9 @@ import ImageLightbox from '../common/ImageLightbox';
 import ItemValueTrail from './ItemValueTrail';
 import { parseDateInput } from '../../utils/dateInput';
 import { prepareImageFile, storeImage } from '../../utils/imageStorage';
-import { normalizeLinkUrl } from '../../utils/itemLinks';
+import { isCardmarketUrl, normalizeLinkUrl } from '../../utils/itemLinks';
+import { openExternal } from '../../utils/openExternal';
+import { cardmarketSearchUrl } from '../../services/tcgdex';
 import Overlay from '../common/Overlay';
 
 // Modal-Komponente für das Hinzufügen/Bearbeiten von Items
@@ -419,6 +421,13 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel,
     img => img.key !== FRONT_IMAGE_KEY && img.key !== BACK_IMAGE_KEY
   );
 
+  // Hinterlegte Produktseite; ältere Einträge führen den Link noch am Namen.
+  // Ohne Link bleibt die Suche nach dem Namen.
+  const productUrl = normalizeLinkUrl(itemLinks.product || itemLinks.name || '');
+  const itemName = String(formValues.name ?? '').trim();
+  const shopUrl = productUrl || (item && itemName ? cardmarketSearchUrl(itemName) : '');
+  const shopLabel = !productUrl ? 'Auf Cardmarket suchen' : isCardmarketUrl(productUrl) ? 'Auf Cardmarket öffnen' : 'Link öffnen';
+
   // Öffnet den Lightbox des Dialogs ab einem bestimmten Slot.
   const openModalLightbox = (key: string) => {
     if (orderedDisplayImages.length === 0) return;
@@ -498,6 +507,16 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel,
                   <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-gray-100">
                     {item ? 'Eintrag bearbeiten' : 'Neuer Eintrag'}
                   </h3>
+                  {shopUrl && (
+                    <button
+                      type="button"
+                      onClick={() => openExternal(shopUrl)}
+                      className={`${secondaryButtonClass} mt-3 min-h-[2.75rem] w-full gap-2 sm:min-h-0 sm:w-auto`}
+                    >
+                      {shopLabel}
+                      <ArrowTopRightOnSquareIcon className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  )}
                   
                   {/* Bild-Upload (Vorder-/Rückseite + Extras) und Link-Bereich (#1) */}
                   <div className="mt-4 border-b border-gray-200 dark:border-gray-700 pb-4">
