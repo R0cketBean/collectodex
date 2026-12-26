@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, protocol, net, session, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, protocol, nativeImage, net, session, systemPreferences } = require('electron');
 const path = require('path');
 const isDev = require('electron-is-dev');
 const { autoUpdater } = require('electron-updater');
@@ -349,11 +349,14 @@ function registerImageProtocol() {
 // App Events
 app.on('ready', () => {
   // Browser-Berechtigungen bleiben gesperrt – bis auf die Kamera für den
-  // Kartenscanner (#169), nur auf dem Mac und nur für die App selbst.
+  // Kartenscanner (#169), nur auf Mac und Windows und nur für die App selbst.
   // macOS fragt beim ersten Mal selbst nach (NSCameraUsageDescription).
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const own = mainWindow && !mainWindow.isDestroyed() && webContents === mainWindow.webContents;
     if (!own || !security.isCameraRequest({ permission, details, appUrl })) return callback(false);
+    // Windows hat keine Abfrage je App; ist die Kamera in den Einstellungen
+    // gesperrt, meldet das der Start der Kamera.
+    if (process.platform !== 'darwin') return callback(true);
     systemPreferences
       .askForMediaAccess('camera')
       .then((granted) => callback(granted))
@@ -566,7 +569,7 @@ handle('update:check', async () => {
 handle('app:version', async () => app.getVersion());
 
 // --- Kartenscanner (#168) --------------------------------------------------
-// Texterkennung über das Swift-Hilfsprogramm (Apple Vision, nur macOS).
+// Texterkennung über ein Hilfsprogramm (Mac: Apple Vision, Windows: PaddleOCR).
 const cardOcrBinary = () =>
   cardOcr.binaryPath({
     isPackaged: app.isPackaged,
@@ -579,7 +582,7 @@ let cardOcrWorker = null;
 const cardOcrRunner = () => {
   const binary = cardOcrBinary();
   if (!cardOcr.isAvailable(binary)) return null;
-  cardOcrWorker ??= cardOcr.createWorker(binary);
+  cardOcrWorker ??= cardOcr.createWorker(binary, cardOcr.workerOptions(binary));
   return cardOcrWorker;
 };
 
@@ -594,6 +597,7 @@ handle('scanner:warmup', async () => {
 handle('scanner:recognize', async (event, dataUrl, lang) => {
   const worker = cardOcrRunner();
   if (!worker) throw new Error('Der Kartenscanner ist auf diesem System nicht verfügbar.');
+  if (process.platform === 'win32') return cardOcr.recognizePixels(worker.run, dataUrl, lang, nativeImage);
   return cardOcr.recognize(worker.run, dataUrl, lang);
 });
 

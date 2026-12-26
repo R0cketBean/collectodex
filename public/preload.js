@@ -67,7 +67,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openLog: () => ipcRenderer.invoke('log:open'),
   exportLog: () => ipcRenderer.invoke('log:export'),
 
-  // Kartenscanner (#168): Texterkennung eines Kartenfotos (Data-URL), nur macOS.
+  // Kartenscanner (#168): Texterkennung eines Kartenfotos (Data-URL), nur Mac und Windows.
   isScannerAvailable: () => ipcRenderer.invoke('scanner:available'),
   recognizeCard: (dataUrl, lang) => ipcRenderer.invoke('scanner:recognize', dataUrl, lang),
   warmUpScanner: () => ipcRenderer.invoke('scanner:warmup'),

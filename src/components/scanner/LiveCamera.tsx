@@ -3,14 +3,14 @@ import { ArrowUturnRightIcon, CameraIcon } from '@heroicons/react/24/outline';
 import { createAutoCapture, toGray } from '../../utils/autoCapture';
 import { coerceZoom, formatZoom, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, zoomCrop } from '../../utils/cameraZoom';
 import { createRotationTracker, rotateSquare } from '../../utils/frameRotation';
-import { isMobileApp } from '../../utils/platform';
+import { isMac, isMobileApp, isWindows } from '../../utils/platform';
 import { inputClass, labelClass, primaryButtonClass } from '../../utils/formStyles';
 import { useAutoHold } from './useAutoHold';
 
 // Kartenscanner, Live-Kamera (#169): zeigt das Kamerabild – am liebsten vom
 // iPhone über die Integrierte Kamera (Continuity Camera) – und löst
 // automatisch aus, sobald eine Karte ruhig im Bild liegt. Erkannt wird wie
-// beim Foto im Hauptprozess (Apple Vision); das Bild verlässt den Mac nicht.
+// beim Foto im Hauptprozess (Mac: Apple Vision, Windows: PaddleOCR); das Bild verlässt den Rechner nicht.
 
 interface LiveCameraProps {
   /** Während eine Aufnahme ausgewertet wird oder eine Karte offen ist, nicht erneut auslösen. */
@@ -75,13 +75,21 @@ const readZoom = (): number => {
 /** Bildgröße nach dem Drehen: bei 90° und 270° sind Breite und Höhe vertauscht. */
 const rotatedSize = (w: number, h: number, rotation: Rotation) => (rotation % 180 === 0 ? [w, h] : [h, w]);
 
+const WINDOWS_CAMERA_HINT =
+  'Kein Zugriff auf die Kamera. Erlaube ihn in den Windows-Einstellungen unter „Datenschutz und Sicherheit“ → „Kamera“, auch für Desktop-Apps, und öffne den Scanner erneut.';
+
 const cameraError = (e: unknown) => {
   const name = e instanceof DOMException ? e.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     if (isMobileApp()) return 'Kein Zugriff auf die Kamera. Erlaube ihn in den iPhone-Einstellungen unter „Apps“ → „CollectODex“ und öffne den Scanner erneut.';
+    if (isWindows()) return WINDOWS_CAMERA_HINT;
     return 'Kein Zugriff auf die Kamera. Erlaube ihn in den Systemeinstellungen unter „Datenschutz & Sicherheit“ → „Kamera“ für CollectODex und öffne den Scanner erneut.';
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Keine Kamera gefunden.';
+  // Windows meldet eine gesperrte Kamera genauso wie eine belegte.
+  if (name === 'NotReadableError' && isWindows()) {
+    return 'Die Kamera lässt sich nicht öffnen. Entweder nutzt sie gerade ein anderes Programm, oder der Zugriff ist in den Windows-Einstellungen unter „Datenschutz und Sicherheit“ → „Kamera“ gesperrt.';
+  }
   if (name === 'NotReadableError') return 'Die Kamera wird gerade von einem anderen Programm verwendet.';
   return 'Die Kamera konnte nicht gestartet werden.';
 };
@@ -425,7 +433,8 @@ const LiveCamera: React.FC<LiveCameraProps> = ({ paused, onCapture, showControls
             {auto
               ? 'Lege die Karte in den Rahmen und halte still – der Scanner löst von selbst aus. Für die nächste Karte einfach tauschen.'
               : 'Lege die Karte in den Rahmen und klicke auf „Jetzt scannen“.'}{' '}
-            iPhone als Kamera: iPhone in die Nähe des Macs legen (gleiche Apple-ID, WLAN und Bluetooth an), dann erscheint es in der Kameraliste.
+            {isMac() &&
+              'iPhone als Kamera: iPhone in die Nähe des Macs legen (gleiche Apple-ID, WLAN und Bluetooth an), dann erscheint es in der Kameraliste.'}
           </p>
         </>
       )}
