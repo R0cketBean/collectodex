@@ -119,7 +119,7 @@ export interface ElectronAPI {
   openLog?: () => Promise<boolean>;
   exportLog?: () => Promise<{ ok: boolean; canceled?: boolean; path?: string; error?: string }>;
 
-  // Kartenscanner (#168), nur macOS; fehlt in älteren App-Versionen.
+  // Kartenscanner (#168), nur Mac und Windows; fehlt in älteren App-Versionen.
   isScannerAvailable?: () => Promise<boolean>;
   recognizeCard?: (dataUrl: string, lang?: CatalogLang) => Promise<OcrResult>;
   /** Startet die Texterkennung vorab (macOS lädt das Modell beim ersten Mal lange). */

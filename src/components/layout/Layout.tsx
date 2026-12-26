@@ -25,6 +25,7 @@ import {
 import { useCategoriesData } from '../../context/CollectionContext';
 import FolderSyncNotice from '../sync/FolderSyncNotice';
 import GlobalSearch, { searchShortcutLabel } from '../common/GlobalSearch';
+import { isMac, isWindows } from '../../utils/platform';
 import { usePendingImport } from '../cardmarket/pendingImport';
 
 // Map von Icon-Namen zu Icon-Komponenten
@@ -50,8 +51,8 @@ const MAIN_NAVIGATION: NavEntry[] = [
   { name: 'Statistik', href: '/statistics', icon: ChartBarIcon },
   { name: 'Kartenkatalog', href: '/katalog', icon: RectangleStackIcon },
   { name: 'Wunschliste', href: '/wunschliste', icon: HeartIcon },
-  // Der Scanner (#168) nutzt die Texterkennung von macOS – nur auf dem Mac zeigen.
-  ...(typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent)
+  // Die Texterkennung des Scanners (#168) gibt es für Mac und Windows.
+  ...(isMac() || isWindows()
     ? [{ name: 'Kartenscanner', href: '/scanner', icon: CameraIcon }]
     : []),
   { name: 'Preis-Check', href: '/preis-check', icon: CurrencyEuroIcon },

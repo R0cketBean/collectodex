@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 // Stilfragen bleiben außen vor. `any` ist im Bestand weit verbreitet und wird
 // schrittweise abgebaut, deshalb hier (noch) keine Regel dafür.
 export default tseslint.config(
-  { ignores: ['build/**', 'ios/**', 'dist/**', 'docs/**', 'node_modules/**', 'coverage/**'] },
+  { ignores: ['build/**', 'ios/**', 'dist/**', 'docs/**', 'node_modules/**', 'coverage/**', 'native/bin/**', 'native/win-ocr/node_modules/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -22,7 +22,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['public/*.js', 'scripts/**', '*.js', '*.cjs', '*.mjs', 'vite.config.ts'],
+    files: ['public/*.js', 'native/win-ocr/*.js', 'scripts/**', '*.js', '*.cjs', '*.mjs', 'vite.config.ts'],
     languageOptions: { globals: { ...globals.node }, sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

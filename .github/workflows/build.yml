@@ -82,6 +82,12 @@ jobs:
         if: runner.os == 'macOS'
         run: npm run build:native
 
+      - name: Texterkennung des Kartenscanners zusammenstellen (Windows)
+        # Pakete und Modelle (feste Fassung, mit Prüfsumme) für die
+        # Texterkennung; landet über win.extraResources unter Resources/bin.
+        if: runner.os == 'Windows'
+        run: npm run build:win-ocr
+
       - name: Package app (unsigned, unpacked)
         # shell: bash – PowerShell zerlegt die -c.…-Argumente (siehe release.yml).
         shell: bash
@@ -96,6 +102,12 @@ jobs:
       - name: Starttest
         if: runner.os != 'Linux'
         run: npm run smoke
+
+      - name: Kartenscanner der gepackten App
+        # Liest nachgestellte Kartenfotos und prüft den vorgeschlagenen Treffer
+        # (unter Windows auch die Kamera). Lädt die Kartenbilder von TCGdex.
+        if: runner.os != 'Linux'
+        run: npm run smoke:scan
 
   ios:
     name: iPhone-App bauen

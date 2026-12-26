@@ -56,3 +56,7 @@ yarn-error.log*
 
 # Kartenscanner: gebautes Swift-Hilfsprogramm (scripts/build-card-ocr.mjs)
 /native/bin
+
+# Kartenscanner unter Windows: Pakete und Modelle (scripts/build-win-ocr.mjs)
+/native/win-ocr/node_modules
+/native/win-ocr/models

@@ -1,5 +1,7 @@
-// Kartenscanner (#168): ruft das Swift-Hilfsprogramm „card-ocr“ (Apple
-// Vision) auf und liefert die erkannten Textzeilen. Nur auf macOS.
+// Kartenscanner (#168): ruft ein Hilfsprogramm zur Texterkennung auf und
+// liefert die erkannten Textzeilen. Auf dem Mac ist das „card-ocr“ (Swift,
+// Apple Vision), unter Windows „win-ocr“ (JavaScript, PaddleOCR). Beide
+// sprechen dasselbe Protokoll; unter Linux gibt es den Scanner nicht.
 //
 // Das Fenster schickt das Foto als Data-URL; hier wird es geprüft, in eine
 // temporäre Datei geschrieben, gelesen und sofort wieder gelöscht. Das Bild
@@ -21,20 +23,45 @@ const MAX_DATA_URL_LENGTH = 40 * 1024 * 1024;
 const READY_TIMEOUT_MS = 120000;
 // Ein Foto, wenn das Modell geladen ist (dauert sonst unter einer Sekunde).
 const JOB_TIMEOUT_MS = 20000;
+// Unter Windows rechnet der Prozessor allein; ältere Rechner brauchen länger.
+const WINDOWS_JOB_TIMEOUT_MS = 60000;
+// Längste Kante, mit der ein Foto unter Windows gelesen wird.
+const WINDOWS_MAX_EDGE = 3000;
 // Ohne Scan so lange laufen lassen, dann Speicher freigeben.
 const IDLE_MS = 15 * 60 * 1000;
 // Meldung von card-ocr, wenn Apples Texterkennung selbst scheitert (nicht das Bild).
 const RECOGNITION_FAILED = /^Texterkennung fehlgeschlagen/;
 const DATA_URL = /^data:image\/(png|jpe?g|heic|heif|webp|tiff|gif|bmp);base64,/i;
 
+const PROGRAMS = { darwin: ['card-ocr'], win32: ['win-ocr', 'main.js'] };
+
 /**
  * Pfad zum Hilfsprogramm: in der gepackten App unter Resources/bin, in der
- * Entwicklung unter native/bin (gebaut mit scripts/build-card-ocr.mjs).
+ * Entwicklung unter native/bin (gebaut mit scripts/build-card-ocr.mjs bzw.
+ * scripts/build-win-ocr.mjs). null, wenn es für das System keines gibt.
  */
-const binaryPath = ({ isPackaged, resourcesPath, appRoot }) =>
-  isPackaged ? path.join(resourcesPath, 'bin', 'card-ocr') : path.join(appRoot, 'native', 'bin', 'card-ocr');
+const binaryPath = ({ isPackaged, resourcesPath, appRoot, platform = process.platform }) => {
+  const program = PROGRAMS[platform];
+  if (!program) return null;
+  return isPackaged ? path.join(resourcesPath, 'bin', ...program) : path.join(appRoot, 'native', 'bin', ...program);
+};
 
-const isAvailable = (binary, platform = process.platform) => platform === 'darwin' && fs.existsSync(binary);
+const isAvailable = (binary, platform = process.platform) =>
+  Object.hasOwn(PROGRAMS, platform) && typeof binary === 'string' && fs.existsSync(binary);
+
+/**
+ * Wie das Programm gestartet wird. Unter Windows führt Electron selbst das
+ * Skript aus (als reines Node, ohne Fenster).
+ */
+const workerOptions = (binary, platform = process.platform, execPath = process.execPath) =>
+  platform === 'win32'
+    ? {
+        command: execPath,
+        args: [binary, '--serve'],
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        jobMs: WINDOWS_JOB_TIMEOUT_MS,
+      }
+    : {};
 
 /** Prüft die Data-URL und liefert Dateiendung und Inhalt; wirft bei ungültigen Daten. */
 const decodeImage = (dataUrl) => {
@@ -81,7 +108,18 @@ const parseOutput = (output) => {
  * einmal gelesen: macOS löscht mitunter das übersetzte Modell, während das
  * Programm läuft, und dann scheitert es dort immer wieder.
  */
-function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, jobMs = JOB_TIMEOUT_MS, idleMs = IDLE_MS } = {}) {
+function createWorker(
+  binary,
+  {
+    spawnFn = spawn,
+    command = binary,
+    args = ['--serve'],
+    env,
+    readyMs = READY_TIMEOUT_MS,
+    jobMs = JOB_TIMEOUT_MS,
+    idleMs = IDLE_MS,
+  } = {}
+) {
   let proc = null;
   let idleTimer = null;
   let chain = Promise.resolve();
@@ -96,7 +134,7 @@ function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, job
   };
 
   const start = () => {
-    const child = spawnFn(binary, ['--serve'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawnFn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(env ? { env } : {}) });
     let buffer = '';
     let stderr = '';
     let waiting = null; // { resolve, reject } für die nächste Zeile
@@ -172,12 +210,12 @@ function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, job
     return proc;
   };
 
-  const attempt = async (file, preview, lang) => {
+  const attempt = async (order) => {
     const current = ensure();
     try {
       await withTimeout(current.ready, readyMs, 'Die Texterkennung startet nicht.');
       const answer = current.next();
-      current.child.stdin.write(`${JSON.stringify({ image: file, preview, lang })}\n`);
+      current.child.stdin.write(`${JSON.stringify(order)}\n`);
       const message = await withTimeout(answer, jobMs, 'Die Texterkennung antwortet nicht.');
       if (typeof message.error === 'string') throw new Error(message.error);
       return message;
@@ -191,17 +229,17 @@ function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, job
     }
   };
 
-  const job = async (file, preview, lang) => {
+  const job = async (order) => {
     try {
-      return await attempt(file, preview, lang);
+      return await attempt(order);
     } catch (error) {
       if (!RECOGNITION_FAILED.test(error.message)) throw error;
     }
     try {
-      return await attempt(file, preview, lang);
+      return await attempt(order);
     } catch (error) {
       if (!RECOGNITION_FAILED.test(error.message)) throw error;
-      throw new Error(`Die Texterkennung von macOS streikt gerade. Bitte noch einmal scannen. (${error.message})`);
+      throw new Error(`Die Texterkennung streikt gerade. Bitte noch einmal scannen. (${error.message})`);
     }
   };
 
@@ -210,9 +248,12 @@ function createWorker(binary, { spawnFn = spawn, readyMs = READY_TIMEOUT_MS, job
     warmUp: () => {
       ensure();
     },
-    /** Liest ein Bild; liefert die Ausgabe des Programms (noch ungeprüft). */
-    run: (file, preview, lang) => {
-      const result = chain.then(() => job(file, preview, lang));
+    /**
+     * Liest ein Bild; liefert die Ausgabe des Programms (noch ungeprüft).
+     * `size`: Breite und Höhe, wenn die Datei rohe Pixel enthält (Windows).
+     */
+    run: (file, preview, lang, size) => {
+      const result = chain.then(() => job({ image: file, preview, lang, ...size }));
       chain = result.catch(() => {});
       return result;
     },
@@ -237,4 +278,45 @@ async function recognize(run, dataUrl, lang) {
   }
 }
 
-module.exports = { binaryPath, isAvailable, decodeImage, parseOutput, createWorker, recognize, MAX_DATA_URL_LENGTH };
+/**
+ * Wie recognize(), für Windows: Dort liest das Hilfsprogramm keine JPEG- oder
+ * PNG-Dateien, sondern rohe Pixel. Das Umwandeln übernimmt Electrons
+ * `nativeImage`. HEIC, WebP und TIFF kann das nicht – solche Fotos wandelt
+ * das Fenster vorher um, soweit Chromium sie öffnen kann (utils/scanPhoto.ts).
+ */
+async function recognizePixels(run, dataUrl, lang, nativeImage) {
+  const { data } = decodeImage(dataUrl);
+  let image = nativeImage.createFromBuffer(data);
+  if (image.isEmpty()) throw new Error('Dieses Bildformat kann der Scanner unter Windows nicht lesen. Bitte ein JPEG oder PNG verwenden.');
+  const full = image.getSize();
+  if (Math.max(full.width, full.height) > WINDOWS_MAX_EDGE) {
+    image = image.resize({ ...(full.width >= full.height ? { width: WINDOWS_MAX_EDGE } : { height: WINDOWS_MAX_EDGE }), quality: 'best' });
+  }
+  const { width, height } = image.getSize();
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'collectodex-scan-'));
+  const file = path.join(dir, 'karte.bgra');
+  const previewFile = path.join(dir, 'vorschau.bgra');
+  try {
+    await fs.promises.writeFile(file, image.toBitmap());
+    const raw = await run(file, previewFile, lang === 'ja' ? 'ja' : undefined, { width, height });
+    const pixels = await fs.promises.readFile(previewFile).catch(() => null);
+    const size = { width: raw.previewWidth, height: raw.previewHeight };
+    const complete = pixels && pixels.length > 0 && pixels.length === size.width * size.height * 4;
+    const jpeg = complete ? nativeImage.createFromBitmap(pixels, size).toJPEG(80) : null;
+    return { ...parseOutput(raw), preview: jpeg ? `data:image/jpeg;base64,${jpeg.toString('base64')}` : null };
+  } finally {
+    await fs.promises.rm(dir, { recursive: true, force: true });
+  }
+}
+
+module.exports = {
+  binaryPath,
+  isAvailable,
+  workerOptions,
+  decodeImage,
+  parseOutput,
+  createWorker,
+  recognize,
+  recognizePixels,
+  MAX_DATA_URL_LENGTH,
+};

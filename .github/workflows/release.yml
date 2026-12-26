@@ -174,6 +174,11 @@ jobs:
         env:
           CI: true
 
+      - name: Texterkennung des Kartenscanners zusammenstellen (Windows)
+        # Pakete und Modelle (feste Fassung, mit Prüfsumme) für die
+        # Texterkennung; landet über win.extraResources unter Resources/bin.
+        run: npm run build:win-ocr
+
       - name: Package Windows app (NSIS, unsigned)
         # shell: bash — der Default-Shell auf windows-latest ist PowerShell, die
         # das Argument -c.extraMetadata.main=public/electron.js zerlegt, sodass

@@ -76,13 +76,17 @@ describe('Kamera für den Kartenscanner', () => {
   const request = (mediaTypes: string[], requestingUrl = appUrl, platform = 'darwin', permission = 'media') =>
     security.isCameraRequest({ permission, details: { mediaTypes, requestingUrl }, appUrl, platform });
 
-  it('erlaubt nur Video für die App selbst auf dem Mac', () => {
+  it('erlaubt nur Video für die App selbst auf Mac und Windows', () => {
     expect(request(['video'])).toBe(true);
     expect(request(['video', 'audio'])).toBe(false);
     expect(request(['audio'])).toBe(false);
     expect(request([])).toBe(false);
     expect(request(['video'], 'https://example.com/')).toBe(false);
-    expect(request(['video'], appUrl, 'win32')).toBe(false);
+    expect(request(['video'], appUrl, 'win32')).toBe(true);
+    expect(request(['video', 'audio'], appUrl, 'win32')).toBe(false);
+    expect(request(['video'], 'https://example.com/', 'win32')).toBe(false);
+    expect(request(['video'], appUrl, 'win32', 'geolocation')).toBe(false);
+    expect(request(['video'], appUrl, 'linux')).toBe(false);
     expect(request(['video'], appUrl, 'darwin', 'geolocation')).toBe(false);
   });
 
@@ -92,6 +96,8 @@ describe('Kamera für den Kartenscanner', () => {
     expect(check({ mediaType: 'video', requestingUrl: appUrl })).toBe(true);
     expect(check({ mediaType: 'audio', requestingUrl: appUrl })).toBe(false);
     expect(check({ mediaType: 'video', requestingUrl: 'https://example.com/' })).toBe(false);
+    expect(check({ mediaType: 'video', requestingUrl: appUrl }, 'win32')).toBe(true);
+    expect(check({ mediaType: 'audio', requestingUrl: appUrl }, 'win32')).toBe(false);
     expect(check({ mediaType: 'video', requestingUrl: appUrl }, 'linux')).toBe(false);
   });
 });
