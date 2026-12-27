@@ -5,7 +5,8 @@
 // - Verschieben (Pan) per Ziehen, sobald hineingezoomt wurde
 // - Doppelklick wechselt zwischen "eingepasst" und 2,5×
 // - Bei mehreren Bildern: Vor/Zurück, Thumbnails und Tastatur (←/→)
-// - Schließen per ✕, Klick auf den Hintergrund oder Esc
+// - Schließen per ✕, Klick auf den Hintergrund oder Esc, am iPhone auch per
+//   Wisch nach unten (hineingezoomt verschiebt der Finger das Bild)
 //
 // Bewusst eigenständig (nur die übergebenen Bilder), damit Tabelle, mobile
 // Liste und der Bearbeiten-Dialog denselben Viewer nutzen können.
@@ -21,6 +22,8 @@ import {
 } from '@heroicons/react/24/outline';
 import { ItemImage } from '../../utils/itemImages';
 import Overlay from './Overlay';
+import { useSwipeDownToClose } from '../../mobile/useSwipe';
+import { isMobileApp } from '../../utils/platform';
 
 interface ImageLightboxProps {
   images: ItemImage[];
@@ -51,7 +54,9 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
   );
   const [view, setView] = useState<View>(RESET_VIEW);
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  useSwipeDownToClose(rootRef, onClose, { enabled: isMobileApp() && view.scale <= MIN_SCALE });
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -172,6 +177,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
   return (
     <Overlay>
     <div
+      ref={rootRef}
       className="fixed inset-0 z-50 flex flex-col bg-black/90"
       role="dialog"
       aria-modal="true"

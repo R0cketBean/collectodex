@@ -15,15 +15,19 @@ const SIDEWAYS_MAX_MS = 700;
 /**
  * Fenster folgt dem Finger nach unten und schließt sich. Beginnt nur, wenn der
  * Inhalt ganz oben steht – sonst scrollt die Bewegung wie gewohnt zurück.
+ * Mit `stay` federt das Fenster zurück und `onClose` entscheidet selbst, etwa
+ * nach einer Rückfrage wegen ungespeicherter Eingaben.
  */
 export const useSwipeDownToClose = (
   panel: RefObject<HTMLElement | null>,
   onClose: () => void,
-  { enabled = true, scroller }: { enabled?: boolean; scroller?: RefObject<HTMLElement | null> } = {}
+  { enabled = true, stay = false, scroller }: { enabled?: boolean; stay?: boolean; scroller?: RefObject<HTMLElement | null> } = {}
 ) => {
   const close = useRef(onClose);
+  const stays = useRef(stay);
   useEffect(() => {
     close.current = onClose;
+    stays.current = stay;
   });
 
   useEffect(() => {
@@ -38,6 +42,8 @@ export const useSwipeDownToClose = (
       el.style.transform = transform;
     };
     const onStart = (e: TouchEvent) => {
+      // Ein zweiter Finger bricht das Ziehen ab.
+      if (dragging) settle('');
       dragging = false;
       const atTop = (scroller?.current?.scrollTop ?? 0) <= 0;
       start = e.touches.length === 1 && atTop ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp } : null;
@@ -65,6 +71,11 @@ export const useSwipeDownToClose = (
       start = null;
       dragging = false;
       if (e.type === 'touchend' && (dy > CLOSE_DISTANCE || (dy > FLICK_DISTANCE && speed > FLICK_SPEED))) {
+        if (stays.current) {
+          settle('');
+          close.current();
+          return;
+        }
         settle('translateY(100vh)');
         timer = setTimeout(() => close.current(), 160);
       } else {
