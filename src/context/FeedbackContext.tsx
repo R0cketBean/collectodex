@@ -17,6 +17,8 @@ export interface NoticeOptions {
   kind?: NoticeKind;
   /** Macht die gemeldete Änderung rückgängig; die Meldung bekommt dann einen Knopf dafür. */
   undo?: () => void;
+  /** Nächster Schritt zur Meldung, z. B. „Bearbeiten“; die Meldung bleibt dann länger stehen. */
+  action?: { label: string; run: () => void };
 }
 
 export interface ConfirmOptions {
@@ -32,7 +34,7 @@ interface FeedbackApi {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
 }
 
-/** So lange bleibt eine Meldung stehen; mit „Rückgängig“ länger. */
+/** So lange bleibt eine Meldung stehen; mit einem Knopf („Rückgängig“ u. a.) länger. */
 export const NOTICE_MS = 4000;
 export const UNDO_MS = 8000;
 
@@ -95,7 +97,7 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [hovered, setHovered] = useState(false);
   useEffect(() => {
     if (!notice || hovered) return;
-    const timer = window.setTimeout(() => setNotice(null), notice.undo ? UNDO_MS : NOTICE_MS);
+    const timer = window.setTimeout(() => setNotice(null), notice.undo || notice.action ? UNDO_MS : NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [notice, hovered]);
 
@@ -144,11 +146,24 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           >
             <Icon className={`h-5 w-5 flex-shrink-0 ${KIND_COLOR[notice.kind ?? 'success']}`} aria-hidden="true" />
             <span className="min-w-0">{notice.message}</span>
+            {notice.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  notice.action?.run();
+                  setNotice(null);
+                  setHovered(false);
+                }}
+                className="flex-shrink-0 rounded-md px-2 py-2 font-semibold text-pokemon-yellow hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                {notice.action.label}
+              </button>
+            )}
             {notice.undo && (
               <button
                 type="button"
                 onClick={runUndo}
-                className="flex-shrink-0 rounded-md px-2 py-1 font-semibold text-pokemon-yellow hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                className="flex-shrink-0 rounded-md px-2 py-2 font-semibold text-pokemon-yellow hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               >
                 Rückgängig
               </button>

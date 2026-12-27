@@ -1,20 +1,32 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CameraShot } from '../components/scanner/LiveCamera';
+import { FeedbackProvider } from '../context/FeedbackContext';
+import { DEFAULT_CATEGORIES } from '../types/models';
 import Scanner from './Scanner';
 
-const camera = vi.hoisted(() => ({ onCapture: (() => undefined) as (url: string, shot: unknown) => void }));
+const collection = vi.hoisted(() => ({ items: [] as unknown[], updateItem: vi.fn() }));
+const camera = vi.hoisted(() => ({ paused: false, onCapture: (() => undefined) as (url: string, shot: unknown) => void }));
 const platform = vi.hoisted(() => ({ mobile: false }));
 vi.mock('../utils/platform', async (original) => ({ ...(await original<object>()), isMobileApp: () => platform.mobile }));
 vi.mock('../components/scanner/LiveCamera', () => ({
-  default: (props: { onCapture: typeof camera.onCapture }) => {
+  default: (props: { paused: boolean; onCapture: typeof camera.onCapture }) => {
+    camera.paused = props.paused;
     camera.onCapture = props.onCapture;
     return null;
   },
 }));
-vi.mock('../context/FeedbackContext', () => ({ useFeedback: () => ({ notify: vi.fn(), confirm: vi.fn() }) }));
-vi.mock('../components/catalog/CatalogCardDialog', () => ({ default: () => null }));
+vi.mock('../components/catalog/CatalogCardDialog', () => ({
+  default: (props: { onAdded: (category: object, id: string, name: string) => void }) => (
+    <button onClick={() => props.onAdded(DEFAULT_CATEGORIES.find((c) => c.id === 'singles')!, 'neu', 'Felori')}>Übernehmen</button>
+  ),
+}));
+vi.mock('../context/CollectionContext', async () => {
+  const { DEFAULT_CATEGORIES: categories } = await import('../types/models');
+  const actions = { updateItem: collection.updateItem, addItem: vi.fn(), deleteItem: vi.fn(), setItems: vi.fn() };
+  return { useItemsData: () => collection.items, useCategoriesData: () => categories, useCollectionActions: () => actions };
+});
 vi.mock('../components/scanner/ScanResults', () => ({ default: () => <p>Treffer</p> }));
 vi.mock('../services/cardScan', () => ({
   tcgdexSource: () => ({}),
@@ -75,5 +87,66 @@ describe('Ergebnis unter der Kamera', () => {
     expect(strip.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Selten Gebrauchtes liegt hinter dem Zahnrad.
     expect(screen.queryByText('Stapel-Modus')).toBeNull();
+  });
+});
+
+describe('Zuletzt übernommene Karte', () => {
+  const singles = DEFAULT_CATEGORIES.find((c) => c.id === 'singles')!;
+  const added = { id: 'neu', categoryId: 'singles', values: { name: 'Felori', quantity: 1 }, createdAt: new Date(), updatedAt: new Date() };
+  const page = () => (
+    <MemoryRouter>
+      <FeedbackProvider>
+        <Scanner />
+      </FeedbackProvider>
+    </MemoryRouter>
+  );
+  beforeEach(() => {
+    platform.mobile = true;
+    collection.items = [];
+    collection.updateItem.mockClear();
+    localStorage.setItem('collectodex_scanner_mode', 'camera');
+    window.electronAPI = { isScannerAvailable: async () => true, recognizeCard: async () => read, storeGet: async () => undefined, storeSet: async () => true } as never;
+  });
+  const scanAndAdd = async () => {
+    const view = render(page());
+    await screen.findByText('Halte eine Karte in den Rahmen');
+    expect(screen.queryByRole('region', { name: 'Zuletzt übernommen' })).toBeNull();
+    await act(async () => camera.onCapture('data:image/jpeg;base64,AA', shot));
+    fireEvent.click(await screen.findByRole('button', { name: 'Felori öffnen' }));
+    collection.items = [added];
+    fireEvent.click(screen.getByText('Übernehmen'));
+    return view;
+  };
+
+  it('lässt sich direkt im Scanner bearbeiten, die Kamera wartet so lange', async () => {
+    await scanAndAdd();
+    expect(screen.getByRole('region', { name: 'Zuletzt übernommen' }).textContent).toContain(singles.name);
+    expect(camera.paused).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Felori bearbeiten' }));
+    expect(screen.getByText('Eintrag bearbeiten')).toBeTruthy();
+    expect(camera.paused).toBe(true);
+
+    fireEvent.change(screen.getByDisplayValue('Felori'), { target: { value: 'Felori NM' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(collection.updateItem).toHaveBeenCalledWith('neu', expect.objectContaining({ name: 'Felori NM' }));
+    // Zurück im Scanner, mit dem Ergebnis von vorhin.
+    await waitFor(() => expect(screen.queryByText('Eintrag bearbeiten')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Felori öffnen' })).toBeTruthy();
+    expect(camera.paused).toBe(false);
+  });
+
+  it('lässt sich auch gleich aus der Meldung bearbeiten', async () => {
+    await scanAndAdd();
+    fireEvent.click(within(screen.getByText(/übernommen$/).closest('[role="status"]') as HTMLElement).getByText('Bearbeiten'));
+    expect(screen.getByDisplayValue('Felori')).toBeTruthy();
+    expect(screen.queryByText(/“ übernommen$/)).toBeNull();
+  });
+
+  it('verschwindet, wenn der Eintrag gelöscht ist', async () => {
+    const view = await scanAndAdd();
+    collection.items = [];
+    view.rerender(page());
+    expect(screen.queryByRole('region', { name: 'Zuletzt übernommen' })).toBeNull();
   });
 });
