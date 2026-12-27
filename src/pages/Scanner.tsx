@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdjustmentsHorizontalIcon, ArrowPathIcon, CameraIcon, ChevronDownIcon, PhotoIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
 import CatalogCardDialog from '../components/catalog/CatalogCardDialog';
+import LastAdded from '../components/scanner/LastAdded';
 import LiveCamera, { type CameraShot } from '../components/scanner/LiveCamera';
 import ScanResults from '../components/scanner/ScanResults';
 import ScanStrip from '../components/scanner/ScanStrip';
@@ -22,6 +23,7 @@ import type { CatalogLang, CatalogVariant } from '../types/models';
 import { isConfident, parseScan, type RankedCandidate, type ScanInfo } from '../utils/cardScan';
 import { buildCardmarketFilter } from '../utils/catalogSettings';
 import PageHeader from '../mobile/PageHeader';
+import { useItemEditor } from '../mobile/useItemEditor';
 import { isMac, isMobileApp, isWindows } from '../utils/platform';
 import { toReadablePhoto } from '../utils/scanPhoto';
 import { PURPOSE_KEY } from '../utils/scanPurpose';
@@ -163,6 +165,9 @@ const Scanner: React.FC = () => {
   const [lang, setLangState] = useState<CatalogLang>(readLang);
   const langRef = useRef(lang);
   const [selected, setSelected] = useState<OpenCard | null>(null);
+  // Zuletzt übernommener Eintrag: lässt sich hier gleich bearbeiten.
+  const [lastAddedId, setLastAddedId] = useState<string | null>(null);
+  const { editor, edit, editById } = useItemEditor();
   const reverseRef = useRef(reverse);
   reverseRef.current = reverse;
   const [stackMode, setStackModeState] = useState(() => readFlag(STACK_MODE_KEY));
@@ -563,6 +568,7 @@ const Scanner: React.FC = () => {
                   )}
                 </div>
               );
+  const lastAdded = purpose === 'collect' && <LastAdded itemId={lastAddedId} onEdit={edit} />;
   // iPhone: Ergebnis direkt unter Kamera oder Foto; beim Sichten die große Anzeige.
   const mobileResult = mobile && (
     <div className={`mt-3 ${purpose === 'sort' ? 'min-h-[11rem]' : ''}`} aria-live="polite">
@@ -586,6 +592,7 @@ const Scanner: React.FC = () => {
           stackCount={bestCount}
         />
       )}
+      {lastAdded}
       {showResult && (
         <button
           type="button"
@@ -702,11 +709,12 @@ const Scanner: React.FC = () => {
         )}
 
         {available && (
-          <div className={`grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr] ${mobile ? 'mt-3' : 'mt-4'}`}>
+          <div className={`grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,320px)_1fr] ${mobile ? 'mt-3' : 'mt-4'}`}>
             {mode === 'camera' ? (
               <div>
-                <LiveCamera showControls={!mobile || showOptions} paused={busy || selected !== null} onCapture={scanCapture} />
+                <LiveCamera showControls={!mobile || showOptions} paused={busy || selected !== null || editor !== null} onCapture={scanCapture} />
                 {mobileResult}
+                {!mobile && lastAdded}
                 {!mobile && (
                 <div className="mt-3 min-h-[1.25rem] text-sm" aria-live="polite">
                   {busy ? (
@@ -786,6 +794,7 @@ const Scanner: React.FC = () => {
                   }}
                 />
                 {mobileResult}
+                {!mobile && lastAdded}
                 {preview && !busy && (
                   <button type="button" onClick={() => fileInput.current?.click()} className={`mt-3 w-full ${secondaryButtonSmallClass}`}>
                     <CameraIcon className="h-4 w-4" aria-hidden="true" /> Nächste Karte
@@ -980,13 +989,17 @@ const Scanner: React.FC = () => {
           condition={selected.condition}
           strictLanguage
           readOnly={purpose === 'sort'}
-          onAdded={(category, _id, name) => {
-            notify(`„${name}“ in „${category.name}“ übernommen`);
+          onAdded={(category, id, name) => {
+            setLastAddedId(id);
+            notify(`„${name}“ in „${category.name}“ übernommen`, {
+              action: { label: 'Bearbeiten', run: () => editById(category, id) },
+            });
             setSelected(null);
           }}
           onClose={closeSelected}
         />
       )}
+      {editor}
     </div>
   );
 };

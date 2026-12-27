@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RectangleStackIcon, TrashIcon } from '@heroicons/react/24/outline';
 import ItemModal from '../components/items/ItemModal';
@@ -8,13 +8,15 @@ import type { Category, CollectionItem } from '../types/models';
 import { catalogCardHref } from '../utils/catalogItem';
 import { captureRemoved, restoreRemoved } from '../utils/undo';
 
-/** Eintrag an Ort und Stelle ansehen, ändern, löschen oder neu anlegen (iPhone). */
+/** Eintrag an Ort und Stelle ansehen, ändern, löschen oder neu anlegen (iPhone, Kartenscanner). */
 export const useItemEditor = () => {
   const items = useItemsData();
   const { addItem, updateItem, deleteItem, setItems } = useCollectionActions();
   const { notify } = useFeedback();
   const [target, setTarget] = useState<{ category: Category; item: CollectionItem | null } | null>(null);
   const close = () => setTarget(null);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   const remove = (item: CollectionItem) => {
     const removed = captureRemoved(items, [item.id]);
@@ -60,6 +62,11 @@ export const useItemEditor = () => {
     />
   );
   const edit = useCallback((category: Category, entry: CollectionItem) => setTarget({ category, item: entry }), []);
+  // Für gerade angelegte Einträge: erst beim Aufruf nachsehen, dann stehen sie in der Sammlung.
+  const editById = useCallback((category: Category, id: string) => {
+    const entry = itemsRef.current.find((i) => i.id === id);
+    if (entry) setTarget({ category, item: entry });
+  }, []);
   const create = useCallback((category: Category) => setTarget({ category, item: null }), []);
-  return { editor, edit, create };
+  return { editor, edit, editById, create };
 };
