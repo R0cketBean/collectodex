@@ -13,6 +13,9 @@ import { isCardmarketUrl, normalizeLinkUrl } from '../../utils/itemLinks';
 import { openExternal } from '../../utils/openExternal';
 import { cardmarketSearchUrl } from '../../services/tcgdex';
 import Overlay from '../common/Overlay';
+import { useFeedback } from '../../context/FeedbackContext';
+import { useSwipeDownToClose } from '../../mobile/useSwipe';
+import { isMobileApp } from '../../utils/platform';
 
 // Modal-Komponente für das Hinzufügen/Bearbeiten von Items
 interface ItemModalProps {
@@ -333,18 +336,47 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel,
     setCurrentLinkAttributeId(null);
   };
   
+  // Bilder und Links bestehender Einträge sind sofort gespeichert, der Rest erst
+  // mit „Speichern“. Zahlen stehen während der Eingabe als Text im Formular.
+  const unsaved =
+    editableAttributes.some((attr) => String(formValues[attr.id] ?? '') !== String(initialValues[attr.id] ?? '')) ||
+    (!item && Object.keys(newImages).length + Object.keys(itemLinks).length > 0);
+  const { confirm } = useFeedback();
+  const asking = useRef(false);
+  // Schließen ohne Knopf (Wischen, Tippen daneben) verwirft nichts ungefragt.
+  const requestClose = useCallback(async () => {
+    if (asking.current) return;
+    if (unsaved) {
+      asking.current = true;
+      const discard = await confirm({
+        title: 'Änderungen verwerfen?',
+        message: 'Deine Eingaben sind noch nicht gespeichert.',
+        confirmLabel: 'Verwerfen',
+        danger: true,
+      });
+      asking.current = false;
+      if (!discard) return;
+    }
+    onCancel();
+  }, [confirm, onCancel, unsaved]);
+
+  // iPhone: Eintrag nach unten wegwischen.
+  const mobile = isMobileApp();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  useSwipeDownToClose(modalRef, requestClose, { enabled: mobile, stay: unsaved, scroller: scrollerRef });
+
   // Funktion zum Erkennen von Klicks außerhalb des Modals
   const handleOutsideClick = useCallback((e: MouseEvent) => {
-    // Wenn Link-Dialog geöffnet ist, ignoriere Klicks außerhalb
-    if (showLinkDialog) {
+    // Link-Dialog und Bildansicht liegen außerhalb, gehören aber dazu.
+    if (showLinkDialog || modalLightbox) {
       return;
     }
     
     // Prüfe, ob der Klick außerhalb des Modals war
     if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
-      onCancel();
+      void requestClose();
     }
-  }, [onCancel, showLinkDialog]);
+  }, [requestClose, showLinkDialog, modalLightbox]);
   
   // Event-Listener für Klicks außerhalb des Modals hinzufügen/entfernen
   useEffect(() => {
@@ -488,7 +520,7 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel,
 
   return (
     <Overlay>
-    <div className="fixed z-10 inset-0 overflow-y-auto" role="dialog" aria-modal="true">
+    <div ref={scrollerRef} className="fixed z-10 inset-0 overflow-y-auto" role="dialog" aria-modal="true">
       <div className="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <div className="fixed inset-0 transition-opacity" aria-hidden="true">
           <div className="absolute inset-0 bg-gray-500 opacity-75"></div>
@@ -500,6 +532,7 @@ const ItemModal: React.FC<ItemModalProps> = ({ category, item, onSave, onCancel,
           ref={modalRef} 
           className="inline-block align-bottom bg-white dark:bg-gray-800 rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full"
         >
+          {mobile && <div className="absolute left-1/2 top-2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-gray-300 dark:bg-gray-600" aria-hidden="true" />}
           <form onSubmit={handleSubmit}>
             <div className="bg-white dark:bg-gray-800 px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
               <div className="sm:flex sm:items-start">

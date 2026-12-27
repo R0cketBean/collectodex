@@ -16,10 +16,10 @@ describe('Wischgesten', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  const Sheet = ({ onClose, enabled }: { onClose: () => void; enabled?: boolean }) => {
+  const Sheet = ({ onClose, enabled, stay }: { onClose: () => void; enabled?: boolean; stay?: boolean }) => {
     const panel = useRef<HTMLDivElement>(null);
     const scroller = useRef<HTMLDivElement>(null);
-    useSwipeDownToClose(panel, onClose, { enabled, scroller });
+    useSwipeDownToClose(panel, onClose, { enabled, stay, scroller });
     return <div ref={panel}><div ref={scroller} data-testid="inhalt">Karte</div></div>;
   };
 
@@ -41,6 +41,28 @@ describe('Wischgesten', () => {
     el.scrollTop = 200;
     swipe(el, [100, 100], [100, 400]);
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('federt mit „stay“ zurück und überlässt das Schließen dem Aufrufer', () => {
+    const close = vi.fn();
+    render(<Sheet onClose={close} stay />);
+    const el = screen.getByTestId('inhalt');
+    swipe(el, [100, 100], [100, 400]);
+    expect(close).toHaveBeenCalledOnce();
+    expect(el.parentElement?.style.transform).toBe('');
+  });
+
+  it('bricht beim zweiten Finger ab', () => {
+    const close = vi.fn();
+    render(<Sheet onClose={close} />);
+    const el = screen.getByTestId('inhalt');
+    fireEvent.touchStart(el, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchMove(el, { touches: [{ clientX: 100, clientY: 300 }] });
+    fireEvent.touchStart(el, { touches: [{ clientX: 100, clientY: 300 }, { clientX: 200, clientY: 300 }] });
+    fireEvent.touchEnd(el, { touches: [], changedTouches: [{ clientX: 100, clientY: 300 }] });
+    act(() => void vi.advanceTimersByTime(300));
+    expect(close).not.toHaveBeenCalled();
+    expect(el.parentElement?.style.transform).toBe('');
   });
 
   it('bleibt am Desktop ohne Wirkung', () => {
