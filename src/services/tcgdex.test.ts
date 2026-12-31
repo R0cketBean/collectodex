@@ -387,6 +387,21 @@ describe('Hinterlegte Kartenlisten japanischer Sets', () => {
     fetchMock.mockRestore();
   });
 
+  it('ergänzt den Preis aus der Preisübersicht von Cardmarket', async () => {
+    const fetchMock = mockSets([]);
+    const file = '{"version":1,"createdAt":"2026-12-31T02:45:54+0100","priceGuides":[{"idProduct":566238,"idCategory":51,"avg":268.33,"low":94.9,"trend":203.72,"avg1":197.5,"avg7":248.12,"avg30":172.95,"trend-holo":5}]}';
+    window.electronAPI = { readPriceGuide: async (start: number, length: number) => ({ text: file.slice(start, start + length), total: file.length }) } as unknown as typeof window.electronAPI;
+    try {
+      const api = await fresh();
+      expect(api.summarizePricing(await api.fetchCard('S6a-085', undefined, 'ja'))).toMatchObject({ low: 94.9, trend: 203.72, avg30: 172.95, reverseTrend: null, idProduct: 566238, updated: '2026-12-31T02:45:54+01:00' });
+      // Nicht in der Übersicht: kein Preis, aber der Link bleibt.
+      expect(api.summarizePricing(await api.fetchCard('S6a-001', undefined, 'ja'))).toMatchObject({ low: null, idProduct: 565751 });
+    } finally {
+      delete window.electronAPI;
+      fetchMock.mockRestore();
+    }
+  });
+
   it('nimmt die Karten von TCGdex, sobald es welche gibt', async () => {
     const fetchMock = mockSets([{ id: 'S6a-002', localId: '002', name: 'von TCGdex' }]);
     const api = await fresh();

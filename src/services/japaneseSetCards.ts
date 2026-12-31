@@ -36,6 +36,9 @@ export const japaneseSetCard = (cardId: string): { setId: string; card: CardBrie
   return { setId, card: toCard(setId, name, Number(number) - 1), ...(idProduct ? { idProduct } : {}) };
 };
 
+/** Alle Cardmarket-Produkte eines Sets mit hinterlegter Kartenliste. */
+export const japaneseSetProducts = (setId: string): number[] => PRODUCTS[setId] ?? [];
+
 /** Hinterlegte Karten, deren Name den Text enthält. */
 export const japaneseSetCardsByName = (name: string): CardBrief[] => {
   const plain = (s: string) => s.replace(/\s+/g, '');

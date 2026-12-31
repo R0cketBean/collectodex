@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Externe Adresse im Standardbrowser öffnen (nur https)
   openExternalURL: (url) => ipcRenderer.invoke('open-external-url', url),
 
+  // Ausschnitt der Preisübersicht von Cardmarket (public/priceGuide.js)
+  readPriceGuide: (start, length) => ipcRenderer.invoke('prices:read', start, length),
+
   // Auto-Update (#20): Listener auf die Main-Prozess-Events. Jede Methode gibt
   // eine Cleanup-Funktion zurück, mit der der Listener wieder entfernt wird.
   onUpdateAvailable: (callback) => {
