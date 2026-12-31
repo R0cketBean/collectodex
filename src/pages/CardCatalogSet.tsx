@@ -541,7 +541,9 @@ const CardCatalogSet: React.FC<{ setId: string; lang: CatalogLang }> = ({ setId,
         </div>
 
         {set && visibleCards.length === 0 && (
-          <p className="mt-6 text-sm text-gray-500 dark:text-gray-400">Keine Karte gefunden.</p>
+          <p className="mt-6 text-sm text-gray-500 dark:text-gray-400">
+            {cardTotal === 0 ? 'Für dieses Set hat TCGdex noch keine Kartenliste.' : 'Keine Karte gefunden.'}
+          </p>
         )}
       </div>
 

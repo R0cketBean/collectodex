@@ -9,8 +9,7 @@
 //
 // Die App fragt TCGCSV nicht ab. Kommt ein neues japanisches Set dazu, wird
 // hier eine Zeile ergänzt; ohne Eintrag zeigt die App den japanischen Namen.
-// Nicht enthalten sind die „CS…“-Kennungen: das sind chinesische Sets, die
-// TCGdex unter Japanisch einsortiert hat.
+// Die Reihenfolge ist zeitlich (ältestes Set zuerst); der Katalog sortiert danach.
 
 export const JAPANESE_SET_NAMES: Record<string, string> = {
   PMCG1: 'Expansion Pack',
@@ -54,6 +53,7 @@ export const JAPANESE_SET_NAMES: Record<string, string> = {
   BW1b: 'White Collection',
   BW2: 'Red Collection',
   BW3a: 'Psycho Drive',
+  BW3b: 'Hail Blizzard',
   BW4: 'Dark Rush',
   DS: 'Dragon Selection',
   BW5a: 'Dragon Blast',
@@ -62,6 +62,7 @@ export const JAPANESE_SET_NAMES: Record<string, string> = {
   BW6b: 'Cold Flare',
   BW7: 'Plasma Gale',
   BW8a: 'Spiral Force',
+  BW8b: 'Thunder Knuckle',
   SC: 'Shiny Collection',
   BW9: 'Megalo Cannon',
   EBB: 'EX Battle Boost',
@@ -191,6 +192,7 @@ export const JAPANESE_SET_NAMES: Record<string, string> = {
   'M-P': 'M-P Promotional Cards',
   M1L: 'Mega Brave',
   M1S: 'Mega Symphonia',
+  MBG: 'Starter Set MEGA: Mega Gengar ex',
   M2: 'Inferno X',
   M2a: 'MEGA Dream ex',
   MC: 'Start Deck 100 Battle Collection',
@@ -211,6 +213,41 @@ export const JAPANESE_SET_ALIASES: Record<string, string[]> = {
   SV8a: ['Terastal Festival ex'],
   M2a: ['High Class Pack: MEGA Dream ex'],
 };
+
+/** Englische Namen der japanischen Serien, nach TCGdex-Kennung. */
+export const JAPANESE_SERIE_NAMES: Record<string, string> = {
+  PMCG: 'Pokémon Card Game (1996–1999)',
+  neo: 'Neo',
+  VS: 'VS',
+  web: 'Web',
+  e: 'Pokémon Card e',
+  ADV: 'ADV',
+  PCG: 'PCG',
+  L: 'LEGEND',
+  BW: 'Black & White',
+  XY: 'XY',
+  XYb: 'XY BREAK',
+  SM: 'Sun & Moon',
+  S: 'Sword & Shield',
+  SV: 'Scarlet & Violet',
+  M: 'Mega Evolution',
+};
+
+// Sets, die TCGdex doppelt führt: Unter der Kennung mit „+“ stehen keine
+// Karten, dieselbe Ausgabe mit Karten heißt „SM1p“ usw.
+const EMPTY_DUPLICATES = new Set(['SM1+', 'sm2+', 'SM3+', 'SM4+', 'SM5+']);
+
+/**
+ * Einträge der japanischen Setliste, die keine eigenen japanischen Sets sind:
+ * leere Doppelgänger und die chinesischen „CS…“-Sets, die TCGdex unter
+ * Japanisch einsortiert und alle „トリプレットビート“ (Triplet Beat) nennt.
+ */
+export const isBogusJapaneseSet = (setId: string): boolean => EMPTY_DUPLICATES.has(setId) || /^CS/.test(setId);
+
+const RELEASE_ORDER = new Map(Object.keys(JAPANESE_SET_NAMES).map((id, i) => [id, i]));
+
+/** Stelle in der Erscheinungsfolge; unbekannte Sets sind neu und kommen zuletzt. */
+export const japaneseSetOrder = (setId: string): number => RELEASE_ORDER.get(setId) ?? RELEASE_ORDER.size;
 
 /** Englischer Name eines japanischen Sets; `undefined`, wenn keiner hinterlegt ist. */
 export const japaneseSetName = (setId: string): string | undefined => JAPANESE_SET_NAMES[setId];
