@@ -4,11 +4,13 @@ import {
   cardImageUrl,
   catalogCardImageSources,
   displaySetName,
+  fetchCatalog,
   fetchSet,
   fetchSetList,
   localizeSet,
   pokemonTcgIoImage,
   pokemonTcgIoSetId,
+  unlistedAssetBase,
   mapLimit,
   normalizeSearch,
   setLogoSources,
@@ -181,6 +183,18 @@ describe('pokemontcg.io als Bildquelle', () => {
     expect(pokemonTcgIoSetId('swsh9tg')).toBe('swsh9tg');
     expect(pokemonTcgIoSetId('hgssp')).toBe('hsp');
     expect(pokemonTcgIoSetId('cel25cc')).toBe('cel25c');
+    expect(pokemonTcgIoSetId('2019sm')).toBe('mcd19');
+    expect(pokemonTcgIoSetId('tk-ex-latia')).toBe('tk1a');
+    expect(pokemonTcgIoSetId('bog')).toBe('bp');
+  });
+
+  it('übersetzt abweichende Kartennummern', () => {
+    expect(pokemonTcgIoImage('ecard2', 'H01')).toBe('https://images.pokemontcg.io/ecard2/H1.png');
+    expect(pokemonTcgIoImage('ecard3', 'H09', 'high')).toBe('https://images.pokemontcg.io/ecard3/H9_hires.png');
+    expect(pokemonTcgIoImage('ecard2', '50b')).toBe('https://images.pokemontcg.io/ecard2/50.png');
+    expect(pokemonTcgIoImage('exu', 'A')).toBe('https://images.pokemontcg.io/ex10/A.png');
+    expect(pokemonTcgIoImage('exu', '!')).toBe('https://images.pokemontcg.io/ex10/!.png');
+    expect(pokemonTcgIoImage('exu', '%3F')).toBe('https://images.pokemontcg.io/ex10/question.png');
   });
 
   it('baut Bildadressen ohne führende Nullen und mit Sondernummern', () => {
@@ -220,11 +234,48 @@ describe('Katalogsprachen', () => {
     expect(catalogCardImageSources('ja', ja, 'SV2a', 'high')).toEqual([
       { url: 'https://assets.tcgdex.net/ja/SV/SV2a/201/high.webp', lang: 'ja' },
     ]);
-    expect(catalogCardImageSources('ja', { localId: '1' }, 'SV2a')).toEqual([]);
-    // Ninja Spinner: ohne japanisches Bild, Xerneas gibt es in Chaos Rising.
-    expect(catalogCardImageSources('ja', { localId: '042' }, 'M4')).toEqual([
-      { url: 'https://assets.tcgdex.net/en/me/me04/042/low.webp', lang: 'en' },
+    // Vintage ohne eigenes Bild: Bisasam aus dem Grundset.
+    expect(catalogCardImageSources('ja', { localId: '001' }, 'PMCG1')).toEqual([
+      { url: 'https://assets.tcgdex.net/en/base/base1/44/low.webp', lang: 'en' },
     ]);
+  });
+
+  it('versucht Bilder, die TCGdex hat, aber in den Kartendaten nicht nennt', () => {
+    const first = (lang: 'de' | 'en' | 'ja', setId: string, localId: string) =>
+      catalogCardImageSources(lang, { localId }, setId)[0];
+    expect(first('ja', 'SM1M', '040')).toEqual({ url: 'https://assets.tcgdex.net/ja/SM/SM1M/040/low.webp', lang: 'ja' });
+    expect(first('ja', 'S8b', '150').url).toBe('https://assets.tcgdex.net/ja/S/S8b/150/low.webp');
+    expect(first('ja', 'SV5M', '050').url).toBe('https://assets.tcgdex.net/ja/SV/SV5M/050/low.webp');
+    expect(first('ja', 'M4', '042').url).toBe('https://assets.tcgdex.net/ja/M/M4/042/low.webp');
+    expect(first('de', 'base2', '1').url).toBe('https://assets.tcgdex.net/de/base/base2/1/low.webp');
+    expect(first('en', 'mep', '002').url).toBe('https://assets.tcgdex.net/en/me/mep/002/low.webp');
+  });
+
+  it('nennt jede Adresse nur einmal, das genannte Bild zuerst', () => {
+    const image = 'https://assets.tcgdex.net/ja/SM/SM1M/040';
+    expect(catalogCardImageSources('ja', { image, localId: '040' }, 'SM1M')).toEqual([{ url: `${image}/low.webp`, lang: 'ja' }]);
+  });
+
+  it('nimmt für deutsche und englische Karten ohne Bild einen Nachdruck mit demselben Motiv', () => {
+    // „Gelbes A“: Die Karte steht bei pokemontcg.io in ihrem ursprünglichen Set.
+    for (const lang of ['de', 'en'] as const) {
+      const last = catalogCardImageSources(lang, { localId: '24a' }, 'xya').at(-1);
+      expect(last).toEqual({ url: 'https://images.pokemontcg.io/xy4/24a.png', lang: 'en' });
+    }
+    expect(catalogCardImageSources('en', { localId: '24a' }, 'xya', 'high').at(-1)?.url).toBe(
+      'https://images.pokemontcg.io/xy4/24a_hires.png'
+    );
+  });
+
+  it('gleicht die vertauschten Bildnummern bei M1S aus', () => {
+    const file = (localId: string) => unlistedAssetBase('ja', 'M1S', localId)?.split('/').at(-1);
+    expect(['056', '057', '063', '064', '079', '080', '081', '087', '089', '090', '092'].map(file)).toEqual([
+      '056', '078', '084', '057', '072', undefined, '085', '074', '076', '091', '077',
+    ]);
+    // Jede Datei gehört zu genau einer Karte; 080 hat keine.
+    const all = Array.from({ length: 92 }, (_, i) => file(String(i + 1).padStart(3, '0'))).filter(Boolean);
+    expect(new Set(all).size).toBe(91);
+    expect(unlistedAssetBase('ja', 'M1L', '060')?.endsWith('/M1L/060')).toBe(true);
   });
 
   it('zeigt für japanische Sets kein englisches Ersatzlogo', () => {
@@ -252,6 +303,34 @@ describe('Englische Namen japanischer Sets', () => {
     );
   });
 
+  it('zeigt im Katalog englische Seriennamen, echte Sets und das neueste zuerst', async () => {
+    const serie = {
+      id: 'S',
+      name: '剣と盾',
+      sets: ['S8b', 'CS1a', 'S1W', 'S12', 'S8'].map((id) => ({ id, name: id, cardCount: { total: 1, official: 1 } })),
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (url) =>
+        ({ ok: true, status: 200, json: async () => (String(url).endsWith('/series') ? [serie] : serie) }) as Response
+    );
+    const [first] = await fetchCatalog('ja');
+    expect(first.name).toBe('Sword & Shield');
+    expect(first.sets.map((s) => s.id)).toEqual(['S12', 'S8b', 'S8', 'S1W']);
+    fetchMock.mockRestore();
+  });
+
+  it('nennt für Scarlet & Violet das richtige Startjahr', async () => {
+    const serie = { id: 'SV', name: 'x', releaseDate: '2024-08-30', sets: [{ id: 'SV1S', name: 'x', cardCount: { total: 1, official: 1 } }] };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (url) =>
+        ({ ok: true, status: 200, json: async () => (String(url).endsWith('/series') ? [serie] : serie) }) as Response
+    );
+    vi.resetModules();
+    const fresh = await import('./tcgdex');
+    expect((await fresh.fetchCatalog('ja'))[0].releaseDate).toBe('2022-11-29');
+    fetchMock.mockRestore();
+  });
+
   it('liefert für die Setliste englischen Namen, japanischen Namen und Cardmarket-Schreibweisen', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () =>
@@ -261,13 +340,54 @@ describe('Englische Namen japanischer Sets', () => {
           json: async () => [
             { id: 'SV8a', name: 'テラスタルフェスex' },
             { id: 'CS1a', name: 'トリプレットビート' },
+            { id: 'SM1+', name: 'サン＆ムーン' },
+            { id: 'M99', name: '新しいセット' },
           ],
         }) as Response
     );
     expect(await fetchSetList('ja')).toEqual([
       { id: 'SV8a', names: ['Terastal Fest ex', 'テラスタルフェスex', 'Terastal Festival ex'] },
-      { id: 'CS1a', names: ['トリプレットビート'] },
+      { id: 'M99', names: ['新しいセット'] },
     ]);
+    fetchMock.mockRestore();
+  });
+});
+
+describe('Hinterlegte Kartenlisten japanischer Sets', () => {
+  const mockSets = (cards: unknown[]) =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const path = String(url);
+      const set = { id: 'S6a', name: 'イーブイヒーローズ', cardCount: { total: 69, official: 69 }, serie: { id: 'S', name: 'x' }, cards };
+      const body = path.endsWith('/sets') ? [set] : path.includes('/sets/') ? set : path.includes('/cards?') ? [] : { id: 'S6a-002', localId: '002', name: 'von TCGdex' };
+      return { ok: true, status: 200, json: async () => body } as Response;
+    });
+  const fresh = async () => {
+    vi.resetModules();
+    localStorage.clear();
+    return import('./tcgdex');
+  };
+
+  it('füllt ein leeres Set samt geheimer Karten und zählt sie mit', async () => {
+    const fetchMock = mockSets([]);
+    const api = await fresh();
+    const set = await api.fetchSet('S6a', 'ja');
+    expect(set.cards).toHaveLength(87);
+    expect(set.cards[1]).toEqual({ id: 'S6a-002', localId: '002', name: 'リーフィアV' });
+    expect(set.cardCount).toEqual({ total: 87, official: 69 });
+    expect((await api.fetchSetSummaries('ja'))[0].cardCount.total).toBe(87);
+    expect((await api.fetchCard('S6a-002', undefined, 'ja')).name).toBe('リーフィアV');
+    expect((await api.searchCardsByName('ブラッキー', 'ja')).map((c) => c.id)).toContain('S6a-085');
+    expect(api.catalogCardImageSources('ja', set.cards[84], 'S6a')[0].url).toBe('https://assets.tcgdex.net/ja/S/S6a/085/low.webp');
+    // Andere Sprachen bleiben unberührt.
+    expect((await api.fetchSet('S6a', 'en')).cards).toEqual([]);
+    fetchMock.mockRestore();
+  });
+
+  it('nimmt die Karten von TCGdex, sobald es welche gibt', async () => {
+    const fetchMock = mockSets([{ id: 'S6a-002', localId: '002', name: 'von TCGdex' }]);
+    const api = await fresh();
+    expect((await api.fetchSet('S6a', 'ja')).cards).toHaveLength(1);
+    expect((await api.fetchCard('S6a-002', undefined, 'ja')).name).toBe('von TCGdex');
     fetchMock.mockRestore();
   });
 });

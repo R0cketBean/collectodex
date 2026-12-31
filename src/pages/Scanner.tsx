@@ -10,6 +10,7 @@ import SortStack, { ScanNotice, SortVerdictBanner } from '../components/scanner/
 import { useMetaUsage } from '../hooks/useMetaUsage';
 import StackOffers from '../components/sync/StackOffers';
 import { SORT_STACK_KEY, useScanStack } from '../hooks/useScanStack';
+import { firstLoadableImage } from '../utils/imageProbe';
 import type { CardCondition } from '../utils/cardCondition';
 import { countCard, countNote, stackKey, stackTotals, type CountKind, type NewStackEntry, type StackEntry } from '../utils/scanStack';
 import { DEFAULT_SORT_THRESHOLD, sortTotals } from '../utils/sortStack';
@@ -289,12 +290,15 @@ const Scanner: React.FC = () => {
       });
       // Kein Katalogbild (vor allem japanische Karten): das eigene Foto zeigen.
       const photo = scanPhoto.current;
-      if (!photo || catalogCardImageSources(lang, c, c.setId).length > 0) return;
+      if (!photo) return;
       const setPhoto = purposeRef.current === 'sort' ? setSortPhoto : setCollectPhoto;
-      void shrinkDataUrl(photo, STACK_PHOTO_EDGE).then(
-        (small) => small && setPhoto(c.cardId, lang, small),
-        () => undefined
-      );
+      // Erst das Laden zeigt, ob es ein Katalogbild gibt.
+      void firstLoadableImage(catalogCardImageSources(lang, c, c.setId))
+        .then((found) => (found ? undefined : shrinkDataUrl(photo, STACK_PHOTO_EDGE)))
+        .then(
+          (small) => small && setPhoto(c.cardId, lang, small),
+          () => undefined
+        );
     },
     [addEntry, setCollectPhoto, setSortPhoto]
   );

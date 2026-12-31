@@ -149,7 +149,7 @@ Alles liegt lokal im Electron-User-Data-Verzeichnis (macOS:
 | `logs/collectodex.log` | Fehlerprotokoll; wird nie übertragen. |
 
 Ins Netz geht die App nur für den Kartenkatalog (TCGdex), Katalogbilder
-(TCGdex, pokemontcg.io), Turnier-Decklisten beim Sichten (Limitless) und die
+(TCGdex, pokemontcg.io, Scrydex), Turnier-Decklisten beim Sichten (Limitless) und die
 Update-Prüfung (GitHub). Im Browser dient
 `localStorage` als Fallback.
 

@@ -6,10 +6,17 @@
 // eines Sets nachträglich mit begrenzter Parallelität (mapLimit) und hält sie
 // im Speicher plus localStorage vor, damit ein erneutes Öffnen schnell ist.
 
-import { JAPANESE_SET_ALIASES, japaneseSetName } from '../data/japaneseSetNames';
+import {
+  isBogusJapaneseSet,
+  JAPANESE_SERIE_NAMES,
+  JAPANESE_SET_ALIASES,
+  japaneseSetName,
+  japaneseSetOrder,
+} from '../data/japaneseSetNames';
 import type { CatalogLang } from '../types/models';
 import { fixCardmarket } from '../utils/cardmarketFixes';
-import { englishTwinImage } from './jpArtwork';
+import { artworkTwin } from './artworkTwins';
+import { japaneseSetCard, japaneseSetCards, japaneseSetCardsByName } from './japaneseSetCards';
 
 const API_ROOT = 'https://api.tcgdex.net/v2';
 const ASSET_ROOT = 'https://assets.tcgdex.net';
@@ -40,6 +47,27 @@ export const displaySetName = (name: string) => name.replace(/Klassische (Kollek
 export const localizeSet = <T extends { id: string; name: string }>(set: T, lang: Lang): T & { originalName?: string } => {
   const english = lang === 'ja' ? japaneseSetName(set.id) : undefined;
   return english ? { ...set, name: english, originalName: set.name } : { ...set, name: displaySetName(set.name) };
+};
+
+/** Englischer Name einer japanischen Serie („Sword & Shield“ statt „剣と盾“). */
+const localizeSerie = <T extends { id: string; name: string }>(serie: T, lang: Lang): T => {
+  const english = lang === 'ja' ? JAPANESE_SERIE_NAMES[serie.id] : undefined;
+  if (!english) return serie;
+  // TCGdex nennt für „Scarlet & Violet“ den Start eines späteren Sets (2024).
+  return { ...serie, name: english, ...(serie.id === 'SV' && 'releaseDate' in serie ? { releaseDate: '2022-11-29' } : {}) };
+};
+
+/**
+ * Nimmt Einträge heraus, die keine eigenen Sets dieser Sprache sind. Für Sets
+ * mit hinterlegter Kartenliste zählt TCGdex nur die offiziellen Karten; die
+ * Gesamtzahl kommt aus der Liste.
+ */
+const realSets = <T extends { id: string; cardCount?: CardCount }>(sets: T[], lang: Lang): T[] =>
+  lang === 'ja' ? sets.filter((s) => !isBogusJapaneseSet(s.id)).map(withFilledCount) : sets;
+
+const withFilledCount = <T extends { id: string; cardCount?: CardCount }>(set: T): T => {
+  const filled = japaneseSetCards(set.id).length;
+  return set.cardCount && filled > set.cardCount.total ? { ...set, cardCount: { ...set.cardCount, total: filled } } : set;
 };
 
 /** Preise werden bei TCGdex etwa einmal täglich aktualisiert. */
@@ -145,6 +173,61 @@ export const englishAssetBase = (base: string) =>
 export const englishCardImageBase = (serieId: string | undefined, setId: string, localId: string) =>
   serieId ? `${ASSET_ROOT}/en/${serieId}/${setId}/${localId}` : undefined;
 
+// TCGdex nennt in den Kartendaten nicht jedes Bild, das auf dem Bildserver
+// liegt: Bei den japanischen Sets seit Sonne & Mond fehlte am 2026-12-31 die
+// Angabe für 3.570 vorhandene Bilder, dazu bei Dschungel, Fossil, Team Rocket
+// (deutsch) und den Promos. Für diese Reihen wird die Adresse gebildet; ob es
+// das Bild gibt, zeigt erst das Laden. Andere Reihen haben keine solchen
+// Bilder und bleiben außen vor, damit nicht unnötig geladen wird.
+const UNLISTED_ASSETS: Record<Lang, Array<[RegExp, string]>> = {
+  de: [
+    [/^base(p|[235])$/, 'base'],
+    [/^ecard3$/, 'ecard'],
+    [/^swshp$/, 'swsh'],
+    [/^sv(p$|\d)/, 'sv'],
+    [/^me(p$|\d)/, 'me'],
+  ],
+  en: [
+    [/^sm3\.5$/, 'sm'],
+    [/^sv(p$|\d)/, 'sv'],
+    [/^me(p$|\d)/, 'me'],
+  ],
+  ja: [
+    [/^CP6$/, 'XYb'],
+    [/^SM/, 'SM'],
+    [/^SV/, 'SV'],
+    [/^S\d/, 'S'],
+    [/^M(\d|C$|BG$|F$|-P$)/, 'M'],
+  ],
+};
+
+// Bei „Mega Symphonia“ (M1S) liegen die Bilder ab Nr. 057 unter falschen
+// Nummern (TCGdex-Issue 2395, am 2026-12-31 Bild für Bild geprüft). Nr. 080
+// fehlt. Sobald TCGdex das Bild in den Kartendaten nennt, geht jenes vor.
+const M1S_SHIFTS: Array<[from: number, to: number, shift: number]> = [
+  [57, 63, 21],
+  [64, 79, -7],
+  [81, 86, 4],
+  [87, 89, -13],
+  [90, 91, 1],
+  [92, 92, -15],
+];
+
+/** Nummer, unter der das Bild auf dem Server liegt; undefined, wenn es fehlt. */
+const assetNumber = (lang: Lang, setId: string, localId: string): string | undefined => {
+  const n = Number(localId);
+  if (lang !== 'ja' || setId !== 'M1S' || !(n >= 57)) return localId;
+  const shift = M1S_SHIFTS.find(([from, to]) => n >= from && n <= to)?.[2];
+  return shift === undefined ? undefined : String(n + shift).padStart(3, '0');
+};
+
+/** Bildadresse (ohne Qualität) in der Sprache der Karte, auch wenn TCGdex sie nicht nennt. */
+export const unlistedAssetBase = (lang: Lang, setId: string, localId: string): string | undefined => {
+  const serie = UNLISTED_ASSETS[lang].find(([re]) => re.test(setId))?.[1];
+  const file = assetNumber(lang, setId, localId);
+  return serie && file ? `${ASSET_ROOT}/${lang}/${serie}/${setId}/${file}` : undefined;
+};
+
 // --- Zweite Bildquelle: pokemontcg.io ---------------------------------------
 // TCGdex fehlen für etliche Sets die Bilder ganz (Trainer-Galerien, viele
 // Promo-Sets, Celebrations Klassische Kollektion). Die Bilder von
@@ -153,7 +236,18 @@ export const englishCardImageBase = (serieId: string | undefined, setId: string,
 // heißt „sm75“.
 
 const PTCG_IMAGE_ROOT = 'https://images.pokemontcg.io';
-const PTCG_SET_OVERRIDES: Record<string, string> = { cel25cc: 'cel25c', hgssp: 'hsp' };
+// Neue Sets führt der offene Datensatz von pokemontcg.io mit Bildern auf diesem Server.
+const SCRYDEX_IMAGE_ROOT = 'https://images.scrydex.com';
+const PTCG_SET_OVERRIDES: Record<string, string> = {
+  cel25cc: 'cel25c',
+  hgssp: 'hsp',
+  bog: 'bp',
+  exu: 'ex10',
+  'tk-ex-latia': 'tk1a',
+  'tk-ex-latio': 'tk1b',
+  'tk-ex-p': 'tk2a',
+  'tk-ex-m': 'tk2b',
+};
 
 // Die Klassische Kollektion trägt dort die Nummern der Originalkarten.
 const PTCG_CEL25C_NUMBERS: Record<string, string> = {
@@ -167,16 +261,28 @@ const PTCG_CEL25C_NUMBERS: Record<string, string> = {
 /** Set-Kennung bei pokemontcg.io zur TCGdex-Kennung. */
 export const pokemonTcgIoSetId = (setId: string): string => {
   if (PTCG_SET_OVERRIDES[setId]) return PTCG_SET_OVERRIDES[setId];
+  // McDonald’s-Kollektionen: „2019sm“ heißt dort „mcd19“.
+  const mcd = /^20(\d\d)[a-z]+$/.exec(setId);
+  if (mcd) return `mcd${mcd[1]}`;
   const half = /^(sv|swsh12|me)/.test(setId) ? setId.replace('.5', 'pt5') : setId.replace('.5', '5');
   return half.replace(/^(sv|me|swsh|sm|xy|bw|dp|pl|hgss|ex|neo|base|ecard)0+(\d)/, '$1$2');
+};
+
+/** Kartennummer bei pokemontcg.io: ohne führende Nullen, Sonderfälle einzelner Sets. */
+const pokemonTcgIoNumber = (set: string, localId: string): string => {
+  if (set === 'cel25c') return PTCG_CEL25C_NUMBERS[localId] ?? localId;
+  if (/^\d+$/.test(localId)) return String(Number(localId));
+  // Aquapolis und Skyridge: „H01“ heißt „H1“, „50a“ und „50b“ teilen sich ein Bild.
+  if (/^ecard/.test(set)) return localId.replace(/^H0+/, 'H').replace(/^(\d+)[ab]$/, '$1');
+  // Icognito „?“ (bei TCGdex „%3F“).
+  if (set === 'ex10' && /^(%3F|\?)$/i.test(localId)) return 'question';
+  return localId;
 };
 
 /** Bildadresse bei pokemontcg.io. Ob es das Bild gibt, zeigt erst das Laden. */
 export const pokemonTcgIoImage = (setId: string, localId: string, quality: 'low' | 'high' = 'low'): string => {
   const set = pokemonTcgIoSetId(setId);
-  const number =
-    set === 'cel25c' ? (PTCG_CEL25C_NUMBERS[localId] ?? localId) : /^\d+$/.test(localId) ? String(Number(localId)) : localId;
-  return `${PTCG_IMAGE_ROOT}/${set}/${number}${quality === 'high' ? '_hires' : ''}.png`;
+  return `${PTCG_IMAGE_ROOT}/${set}/${pokemonTcgIoNumber(set, localId)}${quality === 'high' ? '_hires' : ''}.png`;
 };
 
 /**
@@ -225,10 +331,38 @@ export const setLogoSources = (
   return sources;
 };
 
+/** Adresse eines Bilds aus der Motivtabelle in der gewünschten Größe. */
+const twinImageUrl = (base: string, quality: 'low' | 'high'): string => {
+  if (base.startsWith(PTCG_IMAGE_ROOT)) return `${base}${quality === 'high' ? '_hires' : ''}.png`;
+  if (base.startsWith(SCRYDEX_IMAGE_ROOT)) return `${base}/${quality === 'high' ? 'large' : 'small'}`;
+  return `${base}/${quality}.webp`;
+};
+
+/** Quellen für genau diese Karte, ohne Ersatz durch eine Karte mit demselben Motiv. */
+export const ownCardImageSources = (
+  lang: Lang,
+  card: { image?: string; localId: string },
+  setId: string,
+  quality: 'low' | 'high' = 'low',
+  englishBase?: string
+): ImageSource[] => {
+  const tcgdex = (base: string | undefined, sourceLang: Lang): ImageSource[] =>
+    base ? [{ url: `${base}/${quality}.webp`, lang: sourceLang }] : [];
+  const own = [...tcgdex(card.image, lang), ...tcgdex(unlistedAssetBase(lang, setId, card.localId), lang)];
+  if (lang === 'ja') return own;
+  if (lang === 'en') return [...own, { url: pokemonTcgIoImage(setId, card.localId, quality), lang }];
+  return [
+    ...own,
+    ...cardImageSources(card.image, englishBase, quality).filter((s) => s.lang === 'en'),
+    ...tcgdex(unlistedAssetBase('en', setId, card.localId), 'en'),
+    { url: pokemonTcgIoImage(setId, card.localId, quality), lang: 'en' },
+  ];
+};
+
 /**
- * Kartenbild-Quellen für eine Katalogsprache. Deutsch weicht auf Englisch aus,
- * Englisch auf pokemontcg.io, Japanisch auf die englische Karte mit demselben
- * Motiv (services/jpArtwork.ts).
+ * Kartenbild-Quellen für eine Katalogsprache, in der Reihenfolge, in der sie
+ * versucht werden. Deutsch weicht auf Englisch aus. Hat die Karte nirgends ein
+ * eigenes Bild, folgt eine Karte mit demselben Motiv (services/artworkTwins.ts).
  */
 export const catalogCardImageSources = (
   lang: Lang,
@@ -237,20 +371,12 @@ export const catalogCardImageSources = (
   quality: 'low' | 'high' = 'low',
   englishBase?: string
 ): ImageSource[] => {
-  if (lang === 'ja') {
-    const twin = englishTwinImage(setId, card.localId);
-    return [
-      ...(card.image ? [{ url: `${card.image}/${quality}.webp`, lang }] : []),
-      ...(twin ? [{ url: `${twin}/${quality}.webp`, lang: 'en' as const }] : []),
-    ];
-  }
-  if (lang === 'en') {
-    return [
-      ...(card.image ? [{ url: `${card.image}/${quality}.webp`, lang }] : []),
-      { url: pokemonTcgIoImage(setId, card.localId, quality), lang },
-    ];
-  }
-  return cardImageSources(card.image, englishBase, quality, { setId, localId: card.localId });
+  const twin = artworkTwin(lang, setId, card.localId);
+  const sources = [
+    ...ownCardImageSources(lang, card, setId, quality, englishBase),
+    ...(twin ? [{ url: twinImageUrl(twin.base, quality), lang: twin.lang }] : []),
+  ];
+  return sources.filter((s, i) => sources.findIndex((other) => other.url === s.url) === i);
 };
 
 // --- Preise ---------------------------------------------------------------
@@ -408,7 +534,12 @@ export async function fetchCatalog(lang: Lang = 'de'): Promise<SerieDetail[]> {
   );
   return details
     .filter((d): d is SerieDetail => d !== null && Array.isArray(d.sets) && d.sets.length > 0)
-    .map((d) => ({ ...d, sets: [...d.sets].reverse().map((s) => localizeSet(s, lang)) }))
+    .map((d) => {
+      const sets = [...realSets(d.sets, lang)].reverse();
+      // Die japanischen Listen kommen von TCGdex ungeordnet.
+      if (lang === 'ja') sets.sort((a, b) => japaneseSetOrder(b.id) - japaneseSetOrder(a.id));
+      return { ...localizeSerie(d, lang), sets: sets.map((s) => localizeSet(s, lang)) };
+    })
     .sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''));
 }
 
@@ -436,7 +567,7 @@ export async function fetchSetNames(): Promise<Array<{ id: string; names: string
  */
 export async function fetchSetList(lang: Lang): Promise<Array<{ id: string; names: string[] }>> {
   if (lang === 'de') return fetchSetNames();
-  const sets = await cachedJson<SetBrief[]>('/sets', lang);
+  const sets = realSets(await cachedJson<SetBrief[]>('/sets', lang), lang);
   return sets.map((s) => {
     const english = lang === 'ja' ? japaneseSetName(s.id) : undefined;
     return { id: s.id, names: english ? [english, s.name, ...(JAPANESE_SET_ALIASES[s.id] ?? [])] : [s.name] };
@@ -454,8 +585,9 @@ export async function fetchSetList(lang: Lang): Promise<Array<{ id: string; name
 export async function fetchSet(setId: string, lang: Lang = 'de'): Promise<SetDetail> {
   const path = `/sets/${encodeURIComponent(setId)}`;
   const raw = await cachedJson<SetDetail>(path, lang);
-  const set = localizeSet(raw, lang);
+  const set = { ...localizeSet(raw, lang), ...(raw.serie ? { serie: localizeSerie(raw.serie, lang) } : {}) };
   const cards = set.cards ?? [];
+  if (lang === 'ja' && cards.length === 0) return { ...withFilledCount(set), cards: japaneseSetCards(setId) };
   if (lang !== 'de' || (cards.length > 0 && !/promo/i.test(set.name))) return { ...set, cards };
   const english = await cachedJson<SetDetail>(path, 'en').catch(() => null);
   const known = new Set(cards.map((c) => c.id));
@@ -463,11 +595,11 @@ export async function fetchSet(setId: string, lang: Lang = 'de'): Promise<SetDet
 }
 
 /** Alle Sets einer Sprache mit Kartenzahlen (eine Abfrage, pro Sitzung zwischengespeichert). */
-export const fetchSetSummaries = (lang: Lang = 'de') => cachedJson<SetBrief[]>('/sets', lang);
+export const fetchSetSummaries = async (lang: Lang = 'de') => realSets(await cachedJson<SetBrief[]>('/sets', lang), lang);
 
 /** Sets mit diesem offiziellen Set-Code („SVI“, „MEW“), wie er auf neueren Karten gedruckt ist. */
-export const fetchSetsByCode = (code: string, lang: Lang = 'de') =>
-  cachedJson<SetBrief[]>(`/sets?abbreviation.official=${encodeURIComponent(code)}`, lang);
+export const fetchSetsByCode = async (code: string, lang: Lang = 'de') =>
+  realSets(await cachedJson<SetBrief[]>(`/sets?abbreviation.official=${encodeURIComponent(code)}`, lang), lang);
 
 /**
  * Set-Kennungen der ausgeschlossenen Serien (Pokémon TCG Pocket: „A1“, „P-A“ …).
@@ -487,8 +619,13 @@ export async function fetchExcludedSetIds(lang: Lang = 'de'): Promise<Set<string
 }
 
 /** Karten, deren Name den Text enthält (TCGdex sucht unscharf nach Teilstücken). */
-export const searchCardsByName = (name: string, lang: Lang = 'de') =>
-  cachedJson<CardBrief[]>(`/cards?name=${encodeURIComponent(name)}`, lang);
+export const searchCardsByName = async (name: string, lang: Lang = 'de') => {
+  const found = cachedJson<CardBrief[]>(`/cards?name=${encodeURIComponent(name)}`, lang);
+  if (lang !== 'ja') return found;
+  const cards = await found;
+  const known = new Set(cards.map((c) => c.id));
+  return [...cards, ...japaneseSetCardsByName(name).filter((c) => !known.has(c.id))];
+};
 
 /**
  * Englische Kartenbilder eines Sets, nach Kartennummer. Dient als Ersatz für
@@ -544,11 +681,26 @@ const writeCardCache = (card: CardDetail, lang: Lang) => {
   }
 };
 
+/**
+ * Karte aus einer hinterlegten Liste, solange TCGdex das Set leer führt. Ein
+ * Preis ist dort nicht bekannt.
+ */
+const filledCard = async (cardId: string): Promise<CardDetail | null> => {
+  const hit = japaneseSetCard(cardId);
+  if (!hit) return null;
+  const raw = await cachedJson<SetDetail>(`/sets/${encodeURIComponent(hit.setId)}`, 'ja');
+  if (raw.cards?.length > 0) return null;
+  const set = localizeSet(withFilledCount(raw), 'ja');
+  return { ...hit.card, set: { id: set.id, name: set.name, cardCount: set.cardCount }, pricing: null };
+};
+
 export async function fetchCard(cardId: string, signal?: AbortSignal, lang: Lang = 'de'): Promise<CardDetail> {
   // Japanische Karten haben eigene Produkte; die Liste gilt für die deutsch/englischen.
   const corrected = (card: CardDetail) => (lang === 'ja' ? card : fixCardmarket(card));
   const cached = readCardCache(cardId, lang);
   if (cached) return corrected(cached);
+  const filled = lang === 'ja' ? await filledCard(cardId) : null;
+  if (filled) return filled;
   const path = `/cards/${encodeURIComponent(cardId)}`;
   // Karten, die es bei TCGdex nur englisch gibt (siehe fetchSet), von dort holen.
   const card = await getJson<CardDetail>(path, signal, lang).catch((error) => {

@@ -14,7 +14,7 @@ const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: cdx-image: https://assets.tcgdex.net https://images.pokemontcg.io",
+  "img-src 'self' data: blob: cdx-image: https://assets.tcgdex.net https://images.pokemontcg.io https://images.scrydex.com",
   "connect-src 'self' data: blob: cdx-image: https://api.tcgdex.net https://play.limitlesstcg.com",
   "font-src 'self' data:",
   "object-src 'none'",
