@@ -683,7 +683,7 @@ const writeCardCache = (card: CardDetail, lang: Lang) => {
 
 /**
  * Karte aus einer hinterlegten Liste, solange TCGdex das Set leer führt. Ein
- * Preis ist dort nicht bekannt.
+ * Preis ist dort nicht bekannt, das Cardmarket-Produkt schon.
  */
 const filledCard = async (cardId: string): Promise<CardDetail | null> => {
   const hit = japaneseSetCard(cardId);
@@ -691,7 +691,7 @@ const filledCard = async (cardId: string): Promise<CardDetail | null> => {
   const raw = await cachedJson<SetDetail>(`/sets/${encodeURIComponent(hit.setId)}`, 'ja');
   if (raw.cards?.length > 0) return null;
   const set = localizeSet(withFilledCount(raw), 'ja');
-  return { ...hit.card, set: { id: set.id, name: set.name, cardCount: set.cardCount }, pricing: null };
+  return { ...hit.card, set: { id: set.id, name: set.name, cardCount: set.cardCount }, pricing: hit.idProduct ? { cardmarket: { idProduct: hit.idProduct } } : null };
 };
 
 export async function fetchCard(cardId: string, signal?: AbortSignal, lang: Lang = 'de'): Promise<CardDetail> {

@@ -376,6 +376,10 @@ describe('Hinterlegte Kartenlisten japanischer Sets', () => {
     expect(set.cardCount).toEqual({ total: 87, official: 69 });
     expect((await api.fetchSetSummaries('ja'))[0].cardCount.total).toBe(87);
     expect((await api.fetchCard('S6a-002', undefined, 'ja')).name).toBe('リーフィアV');
+    // Preise sind unbekannt, der Link führt trotzdem zum richtigen Produkt.
+    const price = api.summarizePricing(await api.fetchCard('S6a-085', undefined, 'ja'));
+    expect(price).toMatchObject({ trend: null, low: null, idProduct: 566238 });
+    expect(api.cardmarketProductUrl(price.idProduct, 'ブラッキーV', 'language=7')).toBe('https://www.cardmarket.com/de/Pokemon/Products?idProduct=566238&language=7');
     expect((await api.searchCardsByName('ブラッキー', 'ja')).map((c) => c.id)).toContain('S6a-085');
     expect(api.catalogCardImageSources('ja', set.cards[84], 'S6a')[0].url).toBe('https://assets.tcgdex.net/ja/S/S6a/085/low.webp');
     // Andere Sprachen bleiben unberührt.
