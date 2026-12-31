@@ -11,9 +11,12 @@
 // gehen diese vor (fetchSet, fetchCard); der Eintrag kann dann weg.
 
 import table from '../data/japaneseSetCards.json';
+import products from '../data/japaneseSetProducts.json';
 import type { CardBrief } from './tcgdex';
 
 const LISTS: Record<string, string[] | undefined> = table;
+/** Cardmarket-Produkte in derselben Reihenfolge (scripts/build-jp-set-products.mjs). */
+const PRODUCTS: Record<string, number[] | undefined> = products;
 
 const toCard = (setId: string, name: string, index: number): CardBrief => {
   const localId = String(index + 1).padStart(3, '0');
@@ -24,11 +27,13 @@ const toCard = (setId: string, name: string, index: number): CardBrief => {
 export const japaneseSetCards = (setId: string): CardBrief[] =>
   (LISTS[setId] ?? []).map((name, i) => toCard(setId, name, i));
 
-/** Karte zu einer Kennung wie „S6a-001“ mit ihrem Set. */
-export const japaneseSetCard = (cardId: string): { setId: string; card: CardBrief } | undefined => {
+/** Karte zu einer Kennung wie „S6a-001“ mit ihrem Set und Cardmarket-Produkt. */
+export const japaneseSetCard = (cardId: string): { setId: string; card: CardBrief; idProduct?: number } | undefined => {
   const [, setId, number] = /^(.+)-(\d{3})$/.exec(cardId) ?? [];
   const name = setId ? LISTS[setId]?.[Number(number) - 1] : undefined;
-  return name ? { setId, card: toCard(setId, name, Number(number) - 1) } : undefined;
+  if (!name) return undefined;
+  const idProduct = PRODUCTS[setId]?.[Number(number) - 1];
+  return { setId, card: toCard(setId, name, Number(number) - 1), ...(idProduct ? { idProduct } : {}) };
 };
 
 /** Hinterlegte Karten, deren Name den Text enthält. */

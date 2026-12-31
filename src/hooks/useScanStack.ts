@@ -96,7 +96,8 @@ export const useScanStack = (storageKey: string = COLLECT_STACK_KEY) => {
           idProduct: p.idProduct,
           ...(p.unclear ? { unclear: p.unclear } : {}),
         };
-        const known = price.trend !== null || price.low !== null || Boolean(p.unclear);
+        // Auch ohne Preis behalten, wenn das Produkt bekannt ist: Der Cardmarket-Link braucht es.
+        const known = price.trend !== null || price.low !== null || price.idProduct !== null || Boolean(p.unclear);
         const hasReverse = !ja && (Boolean(detail.variants?.reverse) || price.reverseTrend !== null);
         setStack((s) => setPrice(s, entry.cardId, entry.lang, known ? price : null, hasReverse));
       })
