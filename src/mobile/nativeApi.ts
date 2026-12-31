@@ -14,6 +14,7 @@ export interface NativeBridge {
   readImage(options: { ref: string }): Promise<{ dataUrl: string | null }>;
   saveThumbnail(options: { ref: string; dataUrl: string }): Promise<{ ref: string | null }>;
   openURL(options: { url: string }): Promise<{ opened: boolean }>;
+  readPriceGuide(options: { start: number; length: number }): Promise<{ text: string; total: number }>;
   warmUpScanner(): Promise<void>;
   recognizeCard(options: { dataUrl: string; lang?: CatalogLang }): Promise<OcrResult>;
   syncChooseFolder(): Promise<{ info: SyncFolderInfo | null }>;
@@ -49,6 +50,8 @@ export const createNativeApi = (bridge: NativeBridge): ElectronAPI => ({
   saveImage: async (dataUrl) => (await bridge.saveImage({ dataUrl })).ref,
   readImage: async (ref) => (await bridge.readImage({ ref })).dataUrl,
   saveThumbnail: async (ref, dataUrl) => (await bridge.saveThumbnail({ ref, dataUrl })).ref,
+
+  readPriceGuide: (start, length) => bridge.readPriceGuide({ start, length }),
 
   isScannerAvailable: async () => true,
   warmUpScanner: async () => {

@@ -119,6 +119,9 @@ export interface ElectronAPI {
   openLog?: () => Promise<boolean>;
   exportLog?: () => Promise<{ ok: boolean; canceled?: boolean; path?: string; error?: string }>;
 
+  /** Ausschnitt der Preisübersicht von Cardmarket (Bytes); fehlt in älteren App-Versionen. */
+  readPriceGuide?: (start: number, length: number) => Promise<{ text: string; total: number }>;
+
   // Kartenscanner (#168), nur Mac und Windows; fehlt in älteren App-Versionen.
   isScannerAvailable?: () => Promise<boolean>;
   recognizeCard?: (dataUrl: string, lang?: CatalogLang) => Promise<OcrResult>;

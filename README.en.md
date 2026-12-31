@@ -147,8 +147,9 @@ Everything is stored locally in the Electron user-data directory (macOS:
 | `images/` | Photos as individual files, including thumbnails. Orphaned files can be cleaned up in the settings. |
 | `logs/collectodex.log` | Error log; never transmitted. |
 
-The app only goes online for the card catalogue (TCGdex), catalogue images
-(TCGdex, pokemontcg.io), tournament decklists while sorting (Limitless) and the
+The app only goes online for the card catalogue (TCGdex), prices of some
+Japanese sets (Cardmarket price guide), catalogue images
+(TCGdex, pokemontcg.io, Scrydex), tournament decklists while sorting (Limitless) and the
 update check (GitHub). In the browser,
 `localStorage` is used as a fallback.
 

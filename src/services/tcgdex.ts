@@ -16,7 +16,8 @@ import {
 import type { CatalogLang } from '../types/models';
 import { fixCardmarket } from '../utils/cardmarketFixes';
 import { artworkTwin } from './artworkTwins';
-import { japaneseSetCard, japaneseSetCards, japaneseSetCardsByName } from './japaneseSetCards';
+import { setPrices } from './cardmarketPrices';
+import { japaneseSetCard, japaneseSetCards, japaneseSetCardsByName, japaneseSetProducts } from './japaneseSetCards';
 
 const API_ROOT = 'https://api.tcgdex.net/v2';
 const ASSET_ROOT = 'https://assets.tcgdex.net';
@@ -682,8 +683,9 @@ const writeCardCache = (card: CardDetail, lang: Lang) => {
 };
 
 /**
- * Karte aus einer hinterlegten Liste, solange TCGdex das Set leer führt. Ein
- * Preis ist dort nicht bekannt, das Cardmarket-Produkt schon.
+ * Karte aus einer hinterlegten Liste, solange TCGdex das Set leer führt. Den
+ * Preis liefert Cardmarkets Preisübersicht; ist sie nicht erreichbar, bleibt
+ * nur die Produktnummer für den Link.
  */
 const filledCard = async (cardId: string): Promise<CardDetail | null> => {
   const hit = japaneseSetCard(cardId);
@@ -691,7 +693,12 @@ const filledCard = async (cardId: string): Promise<CardDetail | null> => {
   const raw = await cachedJson<SetDetail>(`/sets/${encodeURIComponent(hit.setId)}`, 'ja');
   if (raw.cards?.length > 0) return null;
   const set = localizeSet(withFilledCount(raw), 'ja');
-  return { ...hit.card, set: { id: set.id, name: set.name, cardCount: set.cardCount }, pricing: hit.idProduct ? { cardmarket: { idProduct: hit.idProduct } } : null };
+  const card: CardDetail = { ...hit.card, set: { id: set.id, name: set.name, cardCount: set.cardCount }, pricing: null };
+  if (!hit.idProduct) return card;
+  const price = (await setPrices(hit.setId, japaneseSetProducts(hit.setId))).get(hit.idProduct);
+  card.pricing = { cardmarket: price ?? { idProduct: hit.idProduct } };
+  if (price) writeCardCache(card, 'ja');
+  return card;
 };
 
 export async function fetchCard(cardId: string, signal?: AbortSignal, lang: Lang = 'de'): Promise<CardDetail> {

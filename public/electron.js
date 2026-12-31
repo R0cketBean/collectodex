@@ -8,6 +8,7 @@ const { pathToFileURL } = require('url');
 const os = require('os');
 const imageStore = require('./imageStore');
 const syncFolder = require('./syncFolder');
+const { readPriceGuide } = require('./priceGuide');
 const security = require('./security');
 const { createErrorLog } = require('./errorLog');
 const cardOcr = require('./cardOcr');
@@ -531,6 +532,9 @@ handle('images:trash-legacy-backup', async () => {
 });
 
 // IPC Handler für das Öffnen von externen URLs
+// Cardmarket-Preise für Karten, zu denen TCGdex keine nennt.
+handle('prices:read', async (event, start, length) => readPriceGuide(start, length));
+
 handle('open-external-url', async (event, url) => openExternal(url));
 
 // IPC Handler für Auto-Update (#20): Download bzw. Installation werden vom

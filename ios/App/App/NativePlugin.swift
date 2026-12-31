@@ -15,6 +15,7 @@ final class NativePlugin: CAPPlugin, CAPBridgedPlugin {
     CAPPluginMethod(#selector(readImage)),
     CAPPluginMethod(#selector(saveThumbnail)),
     CAPPluginMethod(#selector(openURL)),
+    CAPPluginMethod(#selector(readPriceGuide)),
     CAPPluginMethod(#selector(warmUpScanner)),
     CAPPluginMethod(#selector(recognizeCard)),
     CAPPluginMethod(#selector(syncChooseFolder)),
@@ -89,6 +90,40 @@ final class NativePlugin: CAPPlugin, CAPBridgedPlugin {
     }
     DispatchQueue.main.async {
       UIApplication.shared.open(url) { call.resolve(["opened": $0]) }
+    }
+  }
+
+  private static let priceGuide = URL(string: "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json")!
+
+  /// Ausschnitt der Preisübersicht von Cardmarket. Die Adresse steht fest,
+  /// die Oberfläche bestimmt nur den Ausschnitt (wie public/priceGuide.js).
+  @objc func readPriceGuide(_ call: CAPPluginCall) {
+    guard let start = call.getInt("start"), let length = call.getInt("length"),
+      start >= 0, start < 1 << 40, (1...256 * 1024).contains(length)
+    else {
+      call.reject("Ungültiger Ausschnitt.")
+      return
+    }
+    var request = URLRequest(url: Self.priceGuide, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+    request.setValue("bytes=\(start)-\(start + length - 1)", forHTTPHeaderField: "Range")
+    Task {
+      do {
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        // Ohne Teilabruf käme die ganze Datei: dann lieber keine Preise.
+        guard let http = response as? HTTPURLResponse, http.statusCode == 206,
+          let total = http.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap({ Int($0) })
+        else {
+          bytes.task.cancel()
+          call.reject("Preisübersicht nicht lesbar.")
+          return
+        }
+        var data = Data()
+        data.reserveCapacity(length)
+        for try await byte in bytes { data.append(byte) }
+        call.resolve(["text": String(decoding: data, as: UTF8.self), "total": total])
+      } catch {
+        call.reject(error.localizedDescription)
+      }
     }
   }
 
